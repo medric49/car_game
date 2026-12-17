@@ -29,9 +29,22 @@ async function run() {
     assert.equal(await page.locator('#error').innerText(),'');
     const title=()=>page.locator('h1').innerText();
     const click=id=>page.locator('#'+id).click();
+    async function layout(){
+      const box=selector=>page.locator(selector).boundingBox();
+      const [details,chosen,go,footer]=await Promise.all([
+        box('#details'),box('.card[aria-pressed=true]'),box('#continue'),box('footer')
+      ]);
+      const size=page.viewportSize();
+      for(const rect of [details,chosen,go,footer]){
+        assert.ok(rect && rect.x>=-1 && rect.x+rect.width<=size.width+1,JSON.stringify(rect));
+      }
+      assert.ok(details.y+details.height<=chosen.y+1,'selection obscures details');
+      assert.ok(go.y+go.height<=footer.y+1,'footer obscures continue');
+    }
     assert.match(await title(),/Vanta GT/i);
     assert.equal(await page.locator('.stat').count(),5);
     assert.equal(await page.locator('.card img').count(),5);
+    await layout();
     await click('next');
     assert.match(await title(),/Kairo RS/i);
     await click('settings');
@@ -44,6 +57,7 @@ async function run() {
     await page.setViewportSize({width:390,height:844});
     await page.locator('.card[aria-pressed=true]').waitFor();
     assert.equal(await page.locator('.card:visible').count(),3);
+    await layout();
     await page.setViewportSize({width:960,height:600});
     await click('continue');
     await page.getByRole('button',{name:'Fewer AI opponents'}).click();
