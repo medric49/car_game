@@ -63,6 +63,9 @@
     const rimColor = rally ? '#edecec' : tuner ? '#d6a24c' : retro ? '#c8ced6' : '#7c8b9d';
     const ride = rally ? .233 : .143;
     const radius = rally ? .398 : .365;
+    // Wheel vertex ranges let the renderer animate rims while calipers stay put.
+    mesh.wheelRadius = radius;
+    mesh.spinning = [];
     const arch = radius + .041;
     const curve = boxy ? .115 : .238;
     const cabinColor = hyper || proto || track ? black : color;
@@ -108,6 +111,7 @@
 
     // A mildly flared tyre has bevels on the tread and a recessed wheel face.
     function wheel(sign, z) {
+      const first = mesh.count;
       const x = section(z)[0] - .007;
       const point = (depth,r,a) =>
         [sign * (x + depth), radius+r*Math.sin(a), z+r*Math.cos(a)];
@@ -127,7 +131,9 @@
         tri(point(-.065,0,0),point(-.065,tyreFace-.019,a),point(-.065,tyreFace-.019,b),black);
         tri(point(-.057,0,0),point(-.057,tyreFace-.051,a),point(-.057,tyreFace-.051,b),'#51535b',METAL);
       }
+      mesh.spinning.push([first,mesh.count]);
       box([sign*(x-.042),radius,z+.159],[.026,.214,.069],track || retro ? accent : red,PAINT);
+      const firstSpoke = mesh.count;
       for (let j=0; j<spokes; j++) {
         const a = j * Math.PI*2/spokes;
         for (const branch of [-1,1]) {
@@ -151,6 +157,7 @@
         const a=i*Math.PI*.4;
         tri(point(-.007,.038,a-.16),point(-.007,.038,a+.16),point(-.007,.050,a),silver,METAL);
       }
+      mesh.spinning.push([firstSpoke,mesh.count]);
     }
 
     // The sill, wheel arches and upper body share longitudinal stations.

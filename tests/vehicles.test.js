@@ -61,3 +61,21 @@ test('cabins have distinct silhouettes and mesh generation is deterministic', ()
   assert.equal(second.count,models[0].count);
   assert.deepEqual(second.data,models[0].data);
 });
+
+test('animated wheel ranges stay on their axles and exclude fixed calipers',()=>{
+  for (const mesh of models) {
+    assert.equal(mesh.spinning.length,8);
+    for(let i=0;i<8;i+=2){
+      const [a,b]=mesh.spinning[i], [c,d]=mesh.spinning[i+1];
+      assert.ok(a<b && b<c && c<d && d<=mesh.count);
+      assert.equal(c-b,36);
+      for(const [start,end] of [[a,b],[c,d]]){
+        for(let j=start*10;j<end*10;j+=10){
+          const z=mesh.data[j+2];
+          const radius=Math.hypot(mesh.data[j+1]-mesh.wheelRadius,z-(z<0?-1.35:1.37));
+          assert.ok(radius<=mesh.wheelRadius+.00001);
+        }
+      }
+    }
+  }
+});

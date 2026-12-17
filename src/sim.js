@@ -27,7 +27,7 @@
     return {
       name, car, grid, s: -5 - Math.floor(grid / 2) * 8 - (grid % 2) * 1.5,
       offset: grid % 2 ? 2.35 : -2.35, speed: 0, yaw: 0, lateral: 0, steer: 0,
-      impact: 0, skid: 0, wallTimer: 0, lap: 1, lapTimes: [], lastSplit: 0, finishTime: null,
+      travel: 0, braking: false, impact: 0, skid: 0, wallTimer: 0, lap: 1, lapTimes: [], lastSplit: 0, finishTime: null,
     };
   }
 
@@ -104,6 +104,7 @@
     const ratio = d.speed / top;
     const hand = input.handbrake ? 1 : 0;
     const brake = Number(input.brake || 0);
+    d.braking = !!(brake || hand);
     const gas = brake || hand ? 0 : Number(input.gas || 0);
     const engine = (4 + 0.128 * car.accel) * (1 - 0.61 * ratio ** 1.8);
     const drag = 0.8 + 1.35 * ratio ** 2 + 1.4 * d.skid + 9.81 * road.slope;
@@ -134,6 +135,7 @@
     d.wallTimer = Math.max(0, d.wallTimer - dt);
 
     const forward = Math.sqrt(Math.max(0, d.speed ** 2 - d.lateral ** 2));
+    d.travel += d.speed * dt;
     d.s += forward * dt / clamp(1 - road.curvature * d.offset, 0.8, 1.2);
   }
 
@@ -213,6 +215,7 @@
       p.offset = lanes.find(x => this.drivers.every(d =>
         d === p || d.finishTime !== null || Math.abs(gap(p, d, this.track.length)) > 6 ||
         Math.abs(d.offset - x) > bodyWidth)) ?? 0;
+      p.braking = false;
       p.speed = p.lateral = p.yaw = p.steer = p.skid = p.impact = p.wallTimer = 0;
     }
 

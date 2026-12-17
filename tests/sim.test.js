@@ -149,3 +149,18 @@ test("all 220 rivals can pass a stopped player and finish across the twenty circ
     }
   }
 });
+
+test('wheel travel and brake lights reflect the current input and recovery',()=>{
+  const race=new Racer.Race({track:Racer.tracks[0],car:Racer.cars[0],laps:1,opponents:0});
+  for(let i=0;i<120;i++)race.step(1/120,{gas:true});
+  const p=race.player;
+  assert.ok(p.travel>4 && !p.braking);
+  race.step(1/120,{brake:true});
+  assert.equal(p.braking,true);
+  const travel=p.travel;
+  race.resetPlayer();
+  assert.equal(p.braking,false);
+  assert.equal(p.travel,travel);
+  race.step(1/120,{handbrake:true});
+  assert.equal(p.braking,true);
+});

@@ -129,7 +129,7 @@ dialog p{color:var(--muted);line-height:1.5;margin-bottom:0}
   .track-card b{font-size:.74rem}
   .primary{font-size:1.15rem;padding:1em}
 }
-@media (max-width:720px), (max-aspect-ratio:111/100){
+@media (max-width:720px) and (min-height:571px), (max-aspect-ratio:111/100){
   :root{--gutter:5vw;--bar:clamp(54px,8vh,86px);--foot:6vh;--cards:10.8vh}
   #setup,#setup[data-page="1"],#setup[data-page="2"]{background:linear-gradient(180deg,#070b18ef,transparent 28%,transparent 46%,#080e19dc 55%,#070b15 83%)}
   header{flex-wrap:wrap}

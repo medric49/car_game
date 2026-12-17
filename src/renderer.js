@@ -136,15 +136,25 @@
     layout(location=2) in vec3 color;
     layout(location=3) in float material;
     uniform mat4 model;
+    uniform vec2 wheel;
     uniform bool mirror;
     out vec3 P,N,C,local;
     flat out int M;
     void main() {
-      P=(model*vec4(pos,1.)).xyz;
-      N=mat3(model)*normal;
       local=pos;
-      C=color;
+      vec3 axis=normal;
       M=int(material+.5);
+      if(M>=10) {
+        M-=10;
+        vec2 hub=vec2(wheel.y,pos.z<0.?-1.35:1.37);
+        float c=cos(wheel.x),s=sin(wheel.x);
+        mat2 turn=mat2(c,-s,s,c);
+        local.yz=turn*(pos.yz-hub)+hub;
+        axis.yz=turn*normal.yz;
+      }
+      P=(model*vec4(local,1.)).xyz;
+      N=mat3(model)*axis;
+      C=color;
       vec3 p=P;
       if(mirror) p.y=-p.y;
       vec3 v=transpose(basis)*(p-eye);
@@ -155,7 +165,7 @@
   const fragment = header + common + `
     in vec3 P,N,C,local;
     flat in int M;
-    uniform bool mirror;
+    uniform bool mirror,braking;
     void main() {
       vec3 v=normalize(eye-P);
       vec3 n=normalize(N);
@@ -186,7 +196,10 @@
         }
         if(M==2) c=C*.54+env*(.23+.52*rim)+vec3(.015,.026,.05)+spot*.37;
         if(M==5) c=C*.41+env*.67+spot;
-      } else if (M==3) c=C*1.18;
+      } else if (M==3) {
+        c=C*1.18;
+        if(local.z>2. && C.r>.9 && C.g<.2) c=braking?vec3(1.,.4,.22):C*.82;
+      }
       else if(M==4) c+=rim*.036;
       else if(M==6) {
         float grain=hash(floor(P.xz*70.))-.5;
@@ -224,7 +237,7 @@
     if(!gl.getProgramParameter(result,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(result));
     const u={program:result};
     for(const key of ['eye','basis','scaleXY','shift','skyTop','horizon','fog','sun','light',
-      'ambient','mode','night','model','mirror']) u[key]=gl.getUniformLocation(result,key);
+      'ambient','mode','night','model','mirror','wheel','braking']) u[key]=gl.getUniformLocation(result,key);
     return u;
   }
 
@@ -255,13 +268,18 @@
       const gl=this.gl, vao=gl.createVertexArray(), buffer=gl.createBuffer();
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count*10),gl.STATIC_DRAW);
+      const data=mesh.data.subarray(0,mesh.count*10);
+      // Attribute values 10–15 are wheel-local variants of body materials 0–5.
+      for(const [start,end] of mesh.spinning||[]) {
+        for(let j=start*10+9;j<end*10;j+=10)data[j]+=10;
+      }
+      gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
       for(let i=0;i<4;i++) {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);
       }
       gl.bindVertexArray(null);
-      return {vao,buffer,count:mesh.count};
+      return {vao,buffer,count:mesh.count,radius:mesh.wheelRadius};
     }
     vehicle(car) {
       return this.vehicles[car.id] ||= this.upload(Racer.buildCar(car));
@@ -315,12 +333,15 @@
       gl.bindVertexArray(obj.vao);
       gl.drawArrays(gl.TRIANGLES,0,obj.count);
     }
-    car(car,matrix=identity,reflect=false) {
+    car(car,matrix=identity,reflect=false,driver=null) {
       const gl=this.gl;
+      const vehicle=this.vehicle(car);
+      gl.uniform2f(this.objects.wheel,((driver?.travel||0)/vehicle.radius)%(2*Math.PI),vehicle.radius);
+      gl.uniform1i(this.objects.braking,driver?.braking?1:0);
       gl.enable(gl.BLEND);
       if(reflect) {
         gl.uniform1i(this.objects.mirror,1);
-        this.draw(this.vehicle(car),matrix);
+        this.draw(vehicle,matrix);
         gl.uniform1i(this.objects.mirror,0);
         gl.clear(gl.DEPTH_BUFFER_BIT);
       }
@@ -328,7 +349,7 @@
       this.draw(this.shadow,matrix);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
-      this.draw(this.vehicle(car),matrix);
+      this.draw(vehicle,matrix);
     }
     thumbnail(car) {
       this.canvas.width=360;
@@ -338,7 +359,7 @@
       return this.canvas.toDataURL();
     }
     garage(car,angle=0) {
-      const aspect=this.resize(), portrait=innerWidth<=720 || aspect<1.12;
+      const aspect=this.resize(), portrait=(innerWidth<=720 && innerHeight>570) || aspect<1.11;
       const width=portrait?Math.max(6.2,aspect*7):Math.max(8.27,aspect*4.25);
       const field=2*Math.atan(width/(aspect*17.6))*180/Math.PI;
       this.begin([-6.8,1.68,-5.58],[0,.68,0],field,portrait?[.04,.20]:[.323,.105],studio,1);
@@ -350,6 +371,7 @@
       const p=track.sample(17);
       this.begin(point(p,-5,3.7),point(track.sample(60),3,1),55,[.28,.05],this.palette,
         track.biome==='space'?2:0);
+      this.gl.uniform1i(this.objects.braking,0);
       this.draw(this.world);
     }
     race(race,view=0) {
@@ -367,6 +389,7 @@
       const target=point(ahead,p.offset*.82+(view===2?p.yaw*7:0),view===2?1.08:.64);
       this.begin(eye,target,(aspect<1?76:60)+speed*11,[0,view===2?.01:.015],this.palette,
         track.biome==='space'?2:0);
+      this.gl.uniform1i(this.objects.braking,0);
       this.draw(this.world);
       for(const d of race.drivers) {
         if(d!==p && d.finishTime!==null || d===p && view===2) continue;
@@ -374,7 +397,7 @@
         if(Math.hypot(s.x-eye[0],s.z-eye[2])>425) continue;
         const pos=point(s,d.offset,.022);
         const matrix=modelMatrix(pos,s.heading+d.yaw,Math.atan(s.slope),-d.steer*.025);
-        this.car(d.car,matrix);
+        this.car(d.car,matrix,false,d);
       }
     }
   }

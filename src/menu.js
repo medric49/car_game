@@ -205,7 +205,7 @@
         $('cards').innerHTML='<div class="summary"><img alt="" src="'+this.thumbs[car.id]+'"><div><small>Car</small><b>'+car.name+'</b></div>'+map(track)+'<div><small>Circuit</small><b>'+track.name+'</b></div></div>';
       }
       if(page<2){
-        const visible=matchMedia('(max-width:720px), (max-aspect-ratio:111/100)').matches ? 3 : 5;
+        const visible=matchMedia('(max-width:720px) and (min-height:571px), (max-aspect-ratio:111/100)').matches ? 3 : 5;
         const start=Math.max(0,Math.min(index-Math.floor(visible/2),list.length-visible));
         $('cards').innerHTML=list.slice(start,start+visible).map(item=>{
           const chosen=item.id===index;
