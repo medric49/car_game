@@ -32,5 +32,5 @@ Forest and desert terrain use a triangular height grid. Hills rise away from the
 1. Keep track IDs stable. Match each route to a palette in `world.js`. The current groups of five use `Math.floor(id / 5)` to choose one of four biome variants. Supply a corresponding variant or reuse an existing one when extending the catalogue.
 2. Use local road frames for roadside objects. In `at(frame, lateral, up, forward)`, positive lateral points right and positive forward follows the route. Leave the full road width clear and allow room for the chase camera.
 3. Reuse the seeded generator. Check nearby hairpins with `clear(x, z, radius)` when placing large objects.
-4. Run `node --test tests/world.test.js`. The tests check palette coverage, repeatability, triangle counts, vertex data, material usage and clearance up to four metres above the driving surface. The 130,000-triangle budget covers the static world alone.
+4. Run `node --test tests/world.test.js`. The tests check palette coverage, repeatability, triangle counts, vertex data, material usage and clearance up to four metres above the driving surface. The 145,000-triangle budget covers the static world alone.
 5. Inspect the grid, approaches to corners and the rear of the starting gantry in a browser. A vertex clearance test cannot detect every possible triangle intersection or judge sight lines.

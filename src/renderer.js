@@ -3,6 +3,7 @@
   const {Mesh, modelMatrix, cameraBasis} = Racer;
   const header = `#version 300 es
     precision highp float;
+    precision highp int;
     uniform vec3 eye, skyTop, horizon, fog, sun, light, ambient;
     uniform mat3 basis;
     uniform vec2 scaleXY, shift;
@@ -338,7 +339,7 @@
     }
     garage(car,angle=0) {
       const aspect=this.resize(), portrait=innerWidth<=720 || aspect<1.12;
-      const width=portrait?6.2:Math.max(8.27,aspect*4.25);
+      const width=portrait?Math.max(6.2,aspect*7):Math.max(8.27,aspect*4.25);
       const field=2*Math.atan(width/(aspect*17.6))*180/Math.PI;
       this.begin([-6.8,1.68,-5.58],[0,.68,0],field,portrait?[.04,.20]:[.323,.105],studio,1);
       this.car(car,modelMatrix([0,0,0],angle),true);
@@ -346,7 +347,7 @@
     preview(track) {
       this.resize();
       this.load(track);
-      const p=track.sample(16);
+      const p=track.sample(17);
       this.begin(point(p,-5,3.7),point(track.sample(60),3,1),55,[.28,.05],this.palette,
         track.biome==='space'?2:0);
       this.draw(this.world);
@@ -358,7 +359,7 @@
       const road=track.sample(p.s);
       const speed=p.speed/100;
       const camera=[[8.2,3.18,11],[10.6,5.35,14],[1.3,1.34,23]][view];
-      const back=camera[0]+(view===2?0:speed*.85);
+      const back=view===2?-1.3:camera[0]+speed*.85;
       const follow=track.sample(p.s-back);
       const ahead=track.sample(p.s+camera[2]+speed*4);
       const shake=p.impact*Math.sin(race.time*84)*.14;

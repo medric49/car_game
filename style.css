@@ -184,3 +184,48 @@ dialog p{color:var(--muted);line-height:1.5;margin-bottom:0}
   #rotate{font-size:.6rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Race telemetry */
+#hud{background:linear-gradient(180deg,#090e1c78,transparent 23%,transparent 67%,#050a1678);text-shadow:0 2px 9px #0008}
+#hud .actions,.position,.clock,.speed,#minimap,#signal,#hint{position:absolute}
+#hud .actions{right:var(--gutter);top:4vh}
+.position,.clock{top:4vh;display:grid;gap:.3em}
+.position,#minimap{left:var(--gutter)}
+.position strong{font-size:clamp(2.2rem,4.5vw,5em)}
+.position em{font-size:.46em;font-style:normal;letter-spacing:-.045em}
+.clock,#signal,#hint{left:50%;transform:translateX(-50%);text-align:center}
+.clock strong{font:italic 900 1.65rem var(--wide);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#minimap{bottom:5vh}
+#minimap .track-map{width:clamp(125px,16vw,320px);height:auto}
+.speed{bottom:6vh;right:var(--gutter);text-align:right}
+.speed strong{font-size:clamp(3rem,6vw,8rem);display:inline-block;letter-spacing:-.07em}
+.speed small{margin-left:.3em}
+.speed div{height:.43rem;width:14vw;min-width:9rem;background:#ffffff4a;transform:skew(-20deg);margin-top:.52em}
+#rpm{background:var(--accent);height:100%;display:block;transform-origin:left}
+#signal{top:24%;font-size:clamp(5rem,9vw,10rem);transform:translateX(-50%) skew(-10deg);text-shadow:0 4px 0 var(--accent),0 5px 25px #0007}
+#hint{bottom:6vh;font-size:.92rem;font-weight:700;letter-spacing:.04em;background:#060b17b3;padding:.68em 1.08em;border-radius:.46em;white-space:nowrap}
+#hint:empty{display:none}
+#pedals{display:none}
+#panel .eyebrow{margin-bottom:1em}
+.times{margin:1rem 0;color:var(--muted)}
+.times b{display:block;font:italic 900 1.3em var(--wide);color:white}
+.standings{display:grid;gap:.14em;margin-top:1em}
+.standings div{display:grid;grid-template-columns:1.7em 1fr 1.7fr 1.5fr;gap:.25em;padding:.48em .68em;background:#ffffff0c;border-radius:.26em;font-size:.85rem}
+.standings strong{text-align:right;font-variant-numeric:tabular-nums}
+.standings .you{background:var(--accent)}
+@media (pointer:coarse){
+  #pedals{position:absolute;display:flex;bottom:2vh;left:3vw;right:3vw;gap:2vw}
+  #pedals button{font-weight:800;border:1px solid #fff6;background:#070c19ba;border-radius:.75rem;width:min(18vw,15vh);height:min(18vw,15vh);touch-action:none;text-transform:uppercase}
+  #pedals button:nth-child(-n+2){font-size:2em}
+  #pedals button:nth-child(3){margin-left:auto}
+  #pedals button:last-child{background:#ff601ddb}
+  #pedals button:active{background:white;color:var(--ink)}
+  #minimap,.speed,#hint{bottom:calc(min(18vw,15vh) + 4vh)}
+  #minimap .track-map{width:17vw}
+}
+@media (max-aspect-ratio:111/100){
+  #hud .actions{gap:.35em}
+  .speed strong{font-size:2.4rem}
+  #hint{bottom:30vh}
+  .clock strong{font-size:1.25rem}
+}

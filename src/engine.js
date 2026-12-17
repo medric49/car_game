@@ -7,11 +7,6 @@
   const scale = (a, s) => a.map(v => v * s);
   const cross = ([x,y,z], [u,v,w]) => [y*w-z*v, z*u-x*w, x*v-y*u];
   const unit = v => scale(v, 1 / (Math.hypot(...v) || 1));
-  const dot = (a, b) => a.reduce((r,v,i) => r + v*b[i], 0);
-  function rgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  }
 
   class Mesh {
     constructor() {

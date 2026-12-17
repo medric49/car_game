@@ -66,7 +66,7 @@ test('all route meshes fit the triangle budget, have valid faces and leave the d
     const {count,data}=buildWorld(track);
     const check=clearance(track);
     assert.equal(count%3,0);
-    assert.ok(count/3<=130000,track.name);
+    assert.ok(count/3<=145000,track.name);
     const materials=new Uint32Array(9);
     for (let i=0; i<count*10; i+=10) {
       const x=data[i], y=data[i+1], z=data[i+2], material=data[i+9];

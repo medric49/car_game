@@ -89,8 +89,16 @@
       for (let i=0; i<count; i++) {
         const a=road[i], b=road[(i+1)%count];
         function strip(x,y,u,v,color,mat=0) {
-          mesh.quad(at(a,x,y),at(a,u,v),at(b,u,v),at(b,x,y),color,mat);
+          const p=at(a,x,y), q=at(a,u,v), r=at(b,u,v), s=at(b,x,y);
+          if (mat!==asphalt && color!==dash) return mesh.quad(p,q,r,s,color,mat);
+          // Keep foreground faces short when the camera crosses a road station.
+          const mid=(p,q)=>p.map((v,j)=>(v+q[j])*.5);
+          const l=mid(p,s), h=mid(q,r);
+          mesh.quad(p,q,h,l,color,mat);
+          mesh.quad(l,h,r,s,color,mat);
         }
+        // The dark roadbed catches small clipping seams at low camera angles.
+        strip(-radius,-.035,radius,-.035,roadColor);
         strip(-radius/3,0,radius/3,0,roadColor,asphalt);
         for (const sign of sides) {
           const edge = sign*radius;
