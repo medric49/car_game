@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090c14">
+  <title>Apex Shift · Arcade Racing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Three-dimensional car and circuit preview"></canvas>
+  <main id="setup">
+    <header>
+      <div class="brand" aria-label="Apex Shift">
+        <svg viewBox="0 0 56 34" aria-hidden="true" fill="currentColor">
+          <path d="M0 32 21 2h9L9 32zm15 0L36 2h8L23 32zm14 0 14-20 12 20H44l-2-5h-7z"/>
+        </svg>
+        <span>APEX<b>SHIFT</b></span>
+      </div>
+      <nav aria-label="Race setup">
+        <button data-step="0"><i>01</i>Garage</button>
+        <button data-step="1"><i>02</i>Circuit</button>
+        <button data-step="2"><i>03</i>Grid</button>
+      </nav>
+      <div class="actions">
+        <button class="icon" id="mute" title="Mute sound (M)" aria-label="Mute sound"></button>
+        <button class="icon" id="settings" title="Settings and controls" aria-label="Settings and controls"></button>
+      </div>
+    </header>
+    <section id="details" aria-live="polite"></section>
+    <div id="rotate" aria-hidden="true"></div>
+    <div id="choices">
+      <button id="prev" class="arrow" aria-label="Previous"></button>
+      <div id="cards"></div>
+      <button id="next" class="arrow" aria-label="Next"></button>
+      <button id="continue" class="primary"></button>
+    </div>
+    <footer>
+      <button id="music" title="Change song"></button>
+      <div class="keys"><span id="moveHint"><kbd>←</kbd> <kbd>→</kbd> Select</span>
+        <span><kbd>Enter</kbd> Confirm</span><button id="back"><kbd>Esc</kbd> Back</button></div>
+      <button id="controls">Controls</button>
+    </footer>
+  </main>
+  <section id="hud" hidden aria-label="Race">
+    <div class="position"><small>Position</small><strong id="rank"></strong></div>
+    <div class="clock"><small id="lap"></small><strong id="time"></strong></div>
+    <div class="actions"><button class="icon" id="view" aria-label="Change camera" title="Change camera (C)"></button>
+      <button class="icon" id="pause" aria-label="Pause" title="Pause (Esc)"></button></div>
+    <div id="minimap"></div>
+    <div class="speed"><strong id="velocity"></strong> <small>km/h</small><div><span id="rpm"></span></div></div>
+    <div id="signal"></div>
+    <div id="hint"></div>
+    <div id="pedals">
+      <button data-hold="ArrowLeft" aria-label="Turn left">‹</button>
+      <button data-hold="ArrowRight" aria-label="Turn right">›</button>
+      <button data-hold="ArrowDown">Brake</button>
+      <button data-hold="ArrowUp">Gas</button>
+    </div>
+  </section>
+  <dialog id="panel"></dialog>
+  <div id="error" role="alert" hidden></div>
+  <noscript>Turn on JavaScript to play Apex Shift.</noscript>
+  <script src="src/engine.js"></script>
+  <script src="src/tracks.js"></script>
+  <script src="src/sim.js"></script>
+  <script src="src/vehicles.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/menu.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
