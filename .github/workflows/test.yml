@@ -1,22 +1,80 @@
-name: Playdeck checks
-on: [push, pull_request]
+name: Playdeck CI and Pages
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# Serialize main releases. Superseded feature checks can be cancelled safely.
+concurrency:
+  group: playdeck-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
+
 jobs:
   test:
+    name: Code quality, unit and integration tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npm test
+      - name: Check JavaScript syntax, JSON and source hygiene
+        run: npm run lint
+      - name: Run unit and service integration tests
+        run: npm test
+      - name: Build the static site for integration tests
+        run: npm run build
       - name: Install isolated browser test tools
         run: |
-          npm install --prefix "$RUNNER_TEMP/apex-test" --no-audit --no-fund playwright@1.56.1
-          "$RUNNER_TEMP/apex-test/node_modules/.bin/playwright" install chromium --only-shell
-      - name: Check the marketplace and a complete race in Chromium
-        run: NODE_PATH="$RUNNER_TEMP/apex-test/node_modules" npm run test:browser
+          npm install --prefix "$RUNNER_TEMP/playdeck" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/playdeck/node_modules/.bin/playwright" install chromium --only-shell
+      - name: Test the built catalog and both games in Chromium
+        env:
+          PLAYDECK_STATIC: '1'
+        run: NODE_PATH="$RUNNER_TEMP/playdeck/node_modules" npm run test:browser
+      - name: Mark the tested release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: echo "$GITHUB_SHA" > dist/revision.txt
+      - name: Upload the tested site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish the tested site
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Verify the live revision and game pages
+        env:
+          SITE: ${{ steps.pages.outputs.page_url }}
+        run: |
+          root="${SITE%/}"
+          for attempt in {1..24}; do
+            revision=$(curl -fsSL --max-time 10 "$root/revision.txt?v=$GITHUB_SHA" || true)
+            if [[ "$revision" == "$GITHUB_SHA" ]]; then break; fi
+            sleep 5
+          done
+          test "$revision" = "$GITHUB_SHA"
+          for path in '' saved/ games/apex-shift/play/ games/floodlight-27/play/; do
+            curl -fsSL --retry 3 --max-time 20 "$root/$path?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live.html"
+            grep -Eq '<(main|canvas)[ >]' "$RUNNER_TEMP/live.html"
+          done

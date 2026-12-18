@@ -5,6 +5,8 @@
   "description": "A self-hosted catalog and launcher for original browser games",
   "scripts": {
     "start": "node server/index.js",
+    "lint": "node scripts/lint.js",
+    "build": "node server/build.js",
     "test": "node --test",
     "test:browser": "node tests/browser.cjs"
   },

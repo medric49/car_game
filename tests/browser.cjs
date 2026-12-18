@@ -1,11 +1,15 @@
-// Optional integration test for a browser-capable runner. No build or test-only game mode.
+// Optional browser integration tests against the Node app or the built site.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const {createServer} = require('../server');
+const {normalizeBase} = require('../server/build');
+const {createStaticServer} = require('./static-server.cjs');
 const {once} = require('node:events');
 
 async function run() {
-  const server=createServer();
+  const built=process.env.PLAYDECK_STATIC==='1';
+  const base=built ? normalizeBase(process.env.SITE_BASE) : '/';
+  const server=built ? createStaticServer(base) : createServer();
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   let browser;
@@ -15,8 +19,13 @@ async function run() {
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))console.error(m.text())});
-    const home='http://127.0.0.1:'+server.address().port;
-    await page.goto(home);
+    const home='http://127.0.0.1:'+server.address().port+base;
+    page.on('response',response=>{
+      if (response.status()>=400 && new URL(response.url()).pathname!=='/favicon.ico') {
+        errors.push(response.status()+' '+response.url());
+      }
+    });
+    assert.equal((await page.goto(home)).status(),200,home);
     const listing=page.locator('[data-game="apex-shift"]');
     const gallery=page.locator('.gallery');
     const checkWidth=async()=>{

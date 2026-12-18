@@ -17,8 +17,8 @@ function publish(files, dir, prefix) {
   }
 }
 
-function loadGame(folder, id, files) {
-  const base = '/games/' + id + '/';
+function loadGame(folder, id, files, siteBase) {
+  const base = siteBase + 'games/' + id + '/';
   const game = JSON.parse(fs.readFileSync(path.join(folder, 'game.json'), 'utf8'));
   function check(condition, message) {
     if (!condition) throw new Error(id + '/game.json: ' + message);
@@ -59,19 +59,19 @@ function loadGame(folder, id, files) {
   };
 }
 
-function loadCatalog(root) {
+function loadCatalog(root, siteBase = '/') {
   const files = new Map();
-  publish(files, path.join(root, 'public'), '/assets/');
+  publish(files, path.join(root, 'public'), siteBase + 'assets/');
   const games = [];
   const dir = path.join(root, 'games');
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
     const folder = path.join(dir, entry.name);
     if (!fs.lstatSync(path.join(folder, 'game.json'), {throwIfNoEntry: false})?.isFile()) continue;
-    games.push(loadGame(folder, entry.name, files));
+    games.push(loadGame(folder, entry.name, files, siteBase));
   }
   games.sort((a, b) => a.title.localeCompare(b.title, 'en'));
   return {games, files};
 }
 
-module.exports = {loadCatalog};
+module.exports = {loadCatalog, publish};
