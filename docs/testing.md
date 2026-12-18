@@ -10,15 +10,15 @@ From the repository root with Node 20 or newer, run `npm test`. There are no run
 | [tracks.test.js](../tests/tracks.test.js) | Twenty distinct plans, derivatives, seam continuity, start straights and route clearance |
 | [world.test.js](../tests/world.test.js) | Determinism, world budgets, palette coverage, valid faces and absence of obstacles in the driving lane |
 | [vehicles.test.js](../tests/vehicles.test.js) | Geometry, silhouettes, tyre contact, lamps, rotating wheel ranges and fixed calipers |
-| [sim.test.js](../tests/sim.test.js) | Performance, handling, collision resolution, recovery, progress, AI, timing, wheel travel and braking |
+| [sim.test.js](../tests/sim.test.js) | Performance, handling, collision resolution, recovery, progress, AI, timing, wheel travel, braking and solo laps with all 160 car and circuit combinations |
 | [audio.test.js](../tests/audio.test.js) | All six arrangements with simulated Web Audio time, effects and volume changes |
-| [game.test.js](../tests/game.test.js) | Screen and race handlers with a controlled frame clock, including a full race, five-lap solo trial, records, pause and replay |
+| [game.test.js](../tests/game.test.js) | Screen and race handlers with a controlled frame clock, including launches at seven frame rates, a mid-countdown pause, restart, a full race, five-lap solo trial, records and replay |
 
 The full-grid simulation test runs all 11 AI drivers on every course against a stationary player. The session suite uses a minimal in-memory document and renderer. These tests are deterministic and do not need a graphics card.
 
 ## Chromium integration
 
-[The workflow](../.github/workflows/test.yml) runs both the Node suite and [browser.cjs](../tests/browser.cjs) on GitHub Actions. The browser check uses the real game and a temporary loopback server. It checks WebGL startup, a car change, song selection, a space circuit, a narrow viewport, grid options, movement, camera input, recovery, pause, restart and exit. It reports page exceptions as failures and closes the server and browser when done.
+[The workflow](../.github/workflows/test.yml) runs both the Node suite and [browser.cjs](../tests/browser.cjs) on GitHub Actions. The browser check uses the real game and a temporary loopback server. It checks WebGL startup, a car change, song selection, a space circuit, a narrow viewport, grid options, movement, camera input, recovery and pause. After restarting, it drives one full lap, compares the finish time with the HUD and standings, checks the results at two viewport sizes and starts a rematch before returning to the garage. It reports page exceptions as failures and closes the server and browser when done.
 
 To run the same browser check on a supported macOS or Linux development machine with npm and network access for the initial tool installation, use a temporary folder outside the repository.
 

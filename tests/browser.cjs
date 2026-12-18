@@ -74,12 +74,35 @@ async function run() {
     await page.keyboard.press('Escape');
     await click('resume');
     await click('pause');
+    await page.setViewportSize({width:390,height:844});
     await click('restart');
+    assert.equal(await page.locator('#time').innerText(),'00:00.000');
+    await page.keyboard.down('w');
+    await page.locator('#again').waitFor({timeout:300000});
+    await page.keyboard.up('w');
+    assert.equal(await page.locator('.standings > div').count(),5);
+    assert.match(await page.locator('.standings .you').innerText(),/Kairo RS/i);
+    const finishTime=await page.locator('.standings .you strong').innerText();
+    assert.match(finishTime,/^\d\d:\d\d\.\d{3}$/);
+    assert.notEqual(finishTime,'00:00.000');
+    assert.deepEqual(await page.locator('.times b').allInnerTexts(),[finishTime,finishTime]);
+    assert.equal(await page.locator('#time').innerText(),finishTime);
+    for(const viewport of [{width:390,height:844},{width:1080,height:680}]){
+      await page.setViewportSize(viewport);
+      for(const id of ['.standings .you','#again','#exit']){
+        const box=await page.locator(id).boundingBox();
+        assert.ok(box && box.x>=0 && box.y>=0 && box.x+box.width<=viewport.width &&
+          box.y+box.height<=viewport.height,id+' outside results viewport');
+      }
+    }
+    await click('again');
+    assert.equal(await page.locator('#time').innerText(),'00:00.000');
+    assert.equal(await page.locator('#velocity').innerText(),'0');
     await click('pause');
     await click('exit');
     assert.match(await title(),/Kairo RS/i);
     assert.deepEqual(errors,[]);
-    console.log('Chromium loaded WebGL and passed desktop, narrow layout, audio, setup, driving and replay checks.');
+    console.log('Chromium passed WebGL, desktop and narrow layouts, audio, setup, driving, results and rematch checks.');
   } finally {
     await browser?.close();
     server.close();

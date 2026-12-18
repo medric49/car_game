@@ -22,7 +22,8 @@
   const wrap = (n,size) => ((n%size)+size)%size;
   const km = m => (m/1000).toFixed(2)+' km';
   const formatTime = seconds => {
-    const ms=Math.floor(seconds*1000);
+    // Repeated 1/120 s steps can land a fraction of a nanosecond below a whole ms.
+    const ms=Math.floor(seconds*1000+1e-6);
     return pad(Math.floor(ms/60000))+':'+pad(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
   };
 

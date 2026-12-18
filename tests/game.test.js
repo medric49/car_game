@@ -44,7 +44,7 @@ function session(){
     requestAnimationFrame:f=>frames.push(f),matchMedia:()=>({matches:false}),
     localStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
   });
-  const log={};
+  const log={cues:[]};
   class Renderer {
     thumbnail(car){return 'car-'+car.id}
     garage(car){log.car=car}
@@ -52,16 +52,19 @@ function session(){
     race(race,view){log.race=race;log.view=view}
   }
   for(const [,src] of html.matchAll(/<script src="([^"]+)"/g)){
-    if(src==='src/game.js')env.Racer.Renderer=Renderer;
+    if(src==='src/game.js'){
+      env.Racer.Renderer=Renderer;
+      env.Racer.Sound.prototype.cue=name=>log.cues.push(name);
+    }
     vm.runInContext(fs.readFileSync(path.join(root,src),'utf8'),env,{filename:src});
   }
   assert.ok(!el('error').textContent);
   function key(k,code=k){
     hooks.keydown({key:k,code,preventDefault(){},target:document.activeElement});
   }
-  function step(count=1){
+  function step(count=1,frameMs=100){
     while(count--){
-      time+=100;
+      time+=frameMs;
       assert.equal(frames.length,1);
       frames.shift()(time);
     }
@@ -89,6 +92,44 @@ test('garage wraps the full roster, maps every circuit and enforces field and la
   assert.equal(log.race.laps,5);
   assert.equal(log.race.player.car.id,7);
   assert.equal(api.formatTime(62.1234),'01:02.123');
+});
+
+test('a held throttle produces the same launch across frame rates, including frames spanning GO',()=>{
+  let reference;
+  for(const frameMs of [100,96,50,16,10,1000/60,1000/144]){
+    const {key,step,log,el}=session();
+    key('Enter');key('Enter');key('Enter');key('w','KeyW');
+    const count=Math.floor(4800/frameMs);
+    step(count,frameMs);
+    if(count*frameMs<4800)step(1,4800-count*frameMs);
+    const {race,cues}=log;
+    assert.deepEqual(cues.filter(c=>c!=='click'),['count','count','count','go']);
+    assert.ok(Math.abs(race.time-1.8)<1e-9,'race time at '+frameMs+' ms per frame');
+    assert.equal(el('time').textContent,'00:01.800');
+    const positions=Array.from(race.drivers,d=>[d.s,d.offset,d.speed]);
+    reference??=positions;
+    assert.deepEqual(positions,reference);
+  }
+});
+
+test('pause preserves a partial countdown tick and restart clears it',()=>{
+  const {key,step,log,el}=session();
+  key('Enter');key('Enter');key('Enter');
+  step(29);step(1,99);
+  assert.equal(String(el('signal').textContent),'1');
+  key('Escape');step(50);el('resume').onclick();
+  key('w','KeyW');step(1,1);
+  assert.equal(el('signal').textContent,'GO!');
+  assert.equal(log.race.time,0);
+  step(1,8);
+  assert.equal(log.race.player.speed,0);
+  key('Escape');el('restart').onclick();
+  step(30);
+  assert.equal(el('signal').textContent,'GO!');
+  step(1,1);
+  assert.equal(log.race.time,0);
+  step(1,8);
+  assert.equal(log.race.time,1/120);
 });
 
 test('start, countdown, throttle, pause, camera, recovery, finish, record, rematch and exit',()=>{

@@ -19,7 +19,7 @@ Apex Shift is a static game. [index.html](../index.html) loads classic scripts i
 
 **Setup** has three pages. Garage renders the selected vehicle against the skyline. The circuit page builds the selected course, draws its preview and changes the song to the biome theme. Grid creates a stationary preview race. Confirming starts a fresh race from the selected configuration.
 
-**Driving** includes a three-second countdown. After GO, the frame handler samples keyboard, pointer or gamepad input and advances in increments of 1/120 second until the accumulator holds less than a step. Frame time is limited to 100 ms to avoid an extended catch-up after a stall. A consistently slow machine can therefore experience slower game time. The rendered frame uses the latest completed step. Camera shake, wheel rotation, lamp intensity, audio and HUD all read that state.
+**Driving** uses one 120 Hz clock for the three-second countdown and the race. The frame handler samples keyboard, pointer or gamepad input and accumulates elapsed time. The first 360 ticks run the countdown. The remaining ticks advance the cars, including any ticks left in the frame that displays GO. A pause preserves the partial tick and a restart clears it. Frame time is limited to 100 ms to avoid an extended catch-up after a stall. A consistently slow machine can therefore experience slower game time. The rendered frame uses the latest completed step. Camera shake, wheel rotation, lamp intensity, audio and HUD all read that state.
 
 **Paused** stops progression, clears held inputs and parks the motor. A settings dialog can replace the pause menu. Closing settings returns to pause. Window blur suspends the audio clock. Resuming resets the frame timestamp to avoid advancing through the pause.
 
@@ -70,5 +70,6 @@ The game writes a fastest lap in seconds under `apex-shift-best-v1-<track id>-<c
 | `feature/browser-tests` | GitHub Actions, browser run and full-session tests |
 | `feature/vehicle-motion` | Wheel rotation, braking feedback and compact layout adjustments |
 | `feature/verification` | Final checks, README and technical guides |
+| `feature/consistent-race-start` | Fixed-step countdown, launch timing and full-race verification |
 
 For a new car, add a contiguous numeric ID in the simulation roster and a design at the same index in the model generator. For a circuit, add a route plan, palette, scenery variant and biome mapping. Update tests and the relevant [guides](../README.md#development-and-testing) together. Run tests from the repository root before integration.

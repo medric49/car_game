@@ -134,6 +134,17 @@ test("a repeatable full race rewards steering and speed control on the opening c
   assert.ok(controlled.time < run(false).time);
 });
 
+test("every car can launch and finish a solo lap on every circuit", () => {
+  for (const track of tracks) for (const car of cars) {
+    const r = race({track, car});
+    const p = advance(r, 120);
+    const event = car.name + " on " + track.name;
+    assert.ok(r.finished && r.time > 0 && r.time <= 120, event);
+    assert.deepEqual(p.lapTimes, [r.time], event);
+    assert.ok(p.s >= track.length && p.s - track.length <= car.speed / 3.6 * dt, event);
+  }
+});
+
 test("all 220 rivals can pass a stopped player and finish across the twenty circuits", () => {
   for (const track of tracks) {
     const r = race({track, car: cars[track.id % cars.length], opponents: 11});

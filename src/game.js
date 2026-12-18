@@ -2,12 +2,12 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const {Renderer,Sound,Menu,Race,formatTime,map,mapPoint}=Racer;
-  const tick=1/120;
+  const ticksPerSecond=120, tick=1/ticksPerSecond;
   const held=new Set();
   const panel=$('panel');
   const audio=new Sound();
-  let gl, menu, race, state='setup', config, view=0, previous=0, accumulator=0, countdown=3;
-  let announced=0, best=null, gamepadPause=false;
+  let gl, menu, race, state='setup', config, view=0, previous=0, accumulator=0, countdownTicks=0;
+  let best=null, gamepadPause=false;
 
   function fail(error) {
     $('error').hidden=false;
@@ -34,15 +34,12 @@
     config=options;
     race=new Race(options);
     state='driving';
-    countdown=3;
+    countdownTicks=3*ticksPerSecond;
     accumulator=0;
-    announced=3;
     $('setup').hidden=true;
     $('hud').hidden=false;
     $('scene').setAttribute('aria-label','Race on '+race.track.name);
     $('minimap').innerHTML=map(race.track,race.drivers.length);
-    $('signal').textContent='3';
-    $('hint').textContent='Accelerate with W or ↑';
     gl.race(race,view);
     hud();
     audio.cue('count');
@@ -106,11 +103,11 @@
     $('time').textContent=formatTime(race.time);
     $('velocity').textContent=Math.round(p.speed*3.6);
     $('rpm').style.transform='scaleX('+p.speed*3.6/p.car.speed+')';
-    $('signal').textContent=countdown>0?Math.ceil(countdown):race.time<.78?'GO!':'';
+    $('signal').textContent=countdownTicks>0?Math.ceil(countdownTicks/ticksPerSecond):race.time<.78?'GO!':'';
     const bend=race.track.sample(p.s+Math.max(10,p.speed*.96)).curvature;
     const demand=Math.abs(bend)*p.speed**2;
     const limit=12+.34*p.car.grip;
-    $('hint').textContent=countdown>0 || (p.speed===0&&race.time<3)?
+    $('hint').textContent=countdownTicks>0 || (p.speed===0&&race.time<3)?
       (matchMedia('(pointer:coarse)').matches?'Hold GAS to accelerate':'Accelerate with W or ↑'):
       demand>limit*.94?'Brake  '+(bend>0?'››':'‹‹'):
       demand>limit*.66?(bend>0?'Right  ››':'‹‹  Left'):'';
@@ -148,21 +145,19 @@
     if(state==='driving'){
       const input=controls();
       if(state!=='driving'){requestAnimationFrame(frame);return}
-      const elapsed=Math.max(0,Math.min((now-previous)/1000,.1));
-      previous=now;
-      if(countdown>0){
-        countdown=Math.max(0,countdown-elapsed);
-        if(Math.ceil(countdown)!==announced){
-          announced=Math.ceil(countdown);
-          audio.cue(announced?'count':'go');
-        }
-      }else{
-        const p=race.player, old=p.impact;
-        accumulator+=elapsed;
-        while(accumulator>=tick&&!race.finished){
-          race.step(tick,input);
-          accumulator-=tick;
-        }
+      const p=race.player, old=p.impact;
+      accumulator+=Math.max(0,Math.min((now-previous)/1000,.1));
+      previous=Math.max(previous,now);
+      // A frame can contain both the last countdown tick and the first driving ticks.
+      // Allow one nanosecond for floating-point error at exact tick boundaries.
+      while(accumulator+1e-9>=tick&&!race.finished){
+        accumulator-=tick;
+        if(countdownTicks>0){
+          countdownTicks--;
+          if(countdownTicks%ticksPerSecond===0)audio.cue(countdownTicks?'count':'go');
+        }else race.step(tick,input);
+      }
+      if(countdownTicks===0){
         if(p.impact>old+.075)audio.cue('impact');
         audio.drive(p.speed,p.car.speed/3.6,input.gas,p.skid>.30);
       }
@@ -225,7 +220,7 @@
     if(e.repeat)return;
     if(e.key==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     if(e.code==='KeyC')changeView();
-    if(e.code==='KeyR'&&countdown===0)race.resetPlayer();
+    if(e.code==='KeyR'&&countdownTicks===0)race.resetPlayer();
   });
   window.addEventListener('keyup',e=>held.delete(e.code));
   window.addEventListener('resize',()=>{

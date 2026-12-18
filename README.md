@@ -78,7 +78,7 @@ The Aether X is fastest on the straight and demands early braking. The 2,210 kg 
 
 ## Race rules and records
 
-The clock starts at GO. Crossing the starting line from the grid does not complete a lap. The first lap includes the launch. A wall hit or collision costs speed. Recovery stops the vehicle and preserves its progress and elapsed time. The orange dot on the mini-map is your car.
+The three-second countdown and the race share a 120 Hz clock. Hold the accelerator during the countdown to launch at GO, when race timing starts. Crossing the starting line from the grid does not complete a lap. The first lap includes the launch. A wall hit or collision costs speed. Recovery stops the vehicle and preserves its progress and elapsed time. The orange dot on the mini-map is your car.
 
 The race ends at your finish. Rivals already across the line show times, and the remaining rivals show their current laps in distance order. **Race again** repeats the same event. **Car record** is your fastest lap with this car on this circuit. It is saved in local browser storage when allowed. Changing browser, profile or launch location can give you a separate record history.
 
