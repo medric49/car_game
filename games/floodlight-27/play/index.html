@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060f1b">
+<title>Floodlight 27 • Friendly match</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h18l-5-5m5 13H3l5 5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M10 10h4v4h-4z"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 1M10 1h4m-2 0v3M18 6l2-2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13 0 6 6m-6 0 6-6"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M2 7h13v11H2zm13 4 7-4v11l-7-4"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 5c.6 3-2.3 4.4-4 2.7L15 16H9l-3 2.7c-1.7 1.7-4.6.3-4-2.7l1-5q1-6 5-6ZM6 11h4M8 9v4m7-1h.1m2.4-2h.1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 14 0v1M16 4q6 3 0 7m2 4q4 2 4 6"/></symbol>
+</svg>
+<canvas id="field" hidden aria-label="3D football match"></canvas>
+<main id="setup">
+  <header>
+    <a class="icon glass" href="../" id="back" aria-label="Back to Playdeck" title="Back to Playdeck"><svg><use href="#i-left"/></svg></a>
+    <div class="brand"><b>FLOODLIGHT</b><em>27</em></div>
+    <button id="help" class="glass" aria-label="Controls"><svg><use href="#i-pad"/></svg><span>Controls</span></button>
+    <button id="sound" class="glass icon" aria-label="Mute audio"></button>
+  </header>
+  <section class="setup-main" aria-label="Match setup">
+    <h1>Friendly match</h1>
+    <section class="teams" aria-label="Choose teams">
+      <div id="home" class="team"></div>
+      <div class="versus"><strong>VS</strong><button id="swap" title="Swap teams" aria-label="Swap teams" class="glass icon"><svg><use href="#i-swap"/></svg></button></div>
+      <div id="away" class="team"></div>
+    </section>
+    <div class="settings">
+      <label><svg><use href="#i-ai"/></svg><span>AI difficulty<b id="levelLabel"></b></span>
+        <svg class="down"><use href="#i-down"/></svg>
+        <select aria-label="AI difficulty" id="level"><option value="1">1 · Rookie</option><option value="2">2 · Amateur</option><option value="3" selected>3 · Professional</option><option value="4">4 · Elite</option><option value="5">5 · Legendary</option></select>
+      </label>
+      <label><svg><use href="#i-timer"/></svg><span>Match length<b id="durationLabel"></b></span>
+        <svg class="down"><use href="#i-down"/></svg>
+        <select aria-label="Match length" id="duration"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option></select>
+      </label>
+      <button id="start" class="primary">Kick off <svg><use href="#i-arrow"/></svg></button>
+    </div>
+  </section>
+</main>
+<section id="hud" aria-label="In match" hidden>
+  <div id="score"><span id="left"></span><strong id="goals"></strong><span id="right"></span><time id="clock"></time></div>
+  <div class="tools">
+    <button class="glass" id="camera" title="Change camera (C)" aria-label="Change camera"><svg><use href="#i-cam"/></svg><span></span></button>
+    <button class="glass icon" id="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+  </div>
+  <div id="event" role="status"></div>
+  <div id="nameplate"></div>
+  <div id="charge"><i></i></div>
+  <div id="footballer"><strong></strong><span></span><div><i></i></div></div>
+  <canvas width="408" height="264" id="map" aria-label="Player positions"></canvas>
+  <div id="hint"></div>
+  <div id="restart"><b></b><span></span></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="touchKeys"></div>
+  </div>
+</section>
+<dialog id="panel" aria-labelledby="panelTitle"></dialog>
+<noscript>Enable JavaScript to play Floodlight 27.</noscript>
+<script src="teams.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="match.js"></script>
+<script src="models.js"></script>
+<script src="renderer.js"></script>
+<script src="input.js"></script>
+<script src="audio.js"></script>
+<script src="menus.js"></script>
+<script src="hud.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

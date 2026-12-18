@@ -1,0 +1,28 @@
+{
+  "title": "Floodlight 27",
+  "genres": ["Sports", "Football"],
+  "players": "Single player",
+  "summary": "Pick two teams and play an 11-a-side friendly under the floodlights.",
+  "description": "Choose from 72 clubs and 64 national teams with original crests and fictional squads. Play a three, five or ten minute match against five levels of opposition, from Rookie to Legendary.",
+  "details": "Send a teammate on a run, loft a pass over the defence or try a stepover to get past the last defender. Switch between four camera angles to line up corners, free kicks and penalties. Open the squad at a stoppage to make a substitution.",
+  "controls": [
+    ["Move / sprint", "WASD / Shift"],
+    ["Short / long pass", "J / I"],
+    ["Through / lofted through", "L / O"],
+    ["Shoot / chip", "K / U"],
+    ["Call for ball / trigger run", "H"],
+    ["Stepover / roll / feint", "E / R / F"],
+    ["Switch player", "Q"],
+    ["Tackle / slide", "Space / X"],
+    ["Camera / pause", "C / Esc"]
+  ],
+  "cover": "cover.webp",
+  "card": "card.webp",
+  "gallery": [
+    {"type": "video", "src": "trailer.webm", "poster": "penalty.webp", "label": "Gameplay highlights"},
+    {"type": "image", "src": "freekick.webp", "label": "A free kick against a four-player wall"},
+    {"type": "image", "src": "broadcast.webp", "label": "A cross into the penalty area"},
+    {"type": "image", "src": "corner.webp", "label": "A corner from the right flag"},
+    {"type": "image", "src": "penalty.webp", "label": "A penalty from behind the taker"}
+  ]
+}

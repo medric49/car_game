@@ -1,0 +1,225 @@
+(() => {
+  'use strict';
+  const F=globalThis.FL;
+  const {panel,show,close,icon,pick}=F.menu;
+  const $ = selector => document.querySelector(selector);
+  const sound=new F.StadiumSound(), input=new F.Controls();
+  const cameras=Object.keys(F.hud.views);
+  const special=new Set(['penalty','free','indirect','corner','goalKick','throw']);
+  let match, renderer, camera='broadcast', playCamera=camera;
+  let last=0, remainder=0, request=0, celebration=0;
+  const field=$('#field');
+
+  function soundButton() {
+    const label=sound.muted?'Unmute':'Mute';
+    for (const button of document.querySelectorAll('#sound,#pauseSound')) {
+      button.setAttribute('aria-label',label+' audio');
+      button.innerHTML=icon(sound.muted?'mute':'audio')+(button.id==='sound'?'':label);
+    }
+  }
+  function toggleSound() {
+    sound.unlock(); sound.mute(); soundButton();
+  }
+  function resetInput() {
+    input.reset();
+    $('#stick i').style.transform='';
+    document.querySelectorAll('#touchKeys .active').forEach(b=>b.classList.remove('active'));
+  }
+  function prepare() {
+    const r=match.restart;
+    if (r!==input.restart) {
+      input.prepare(match);
+      if (r) {
+        resetInput();
+        if (special.has(r.kind)) camera='close';
+        else camera=playCamera;
+        sound.cue('whistle');
+      } else camera=playCamera;
+    }
+  }
+  function changeCamera() {
+    if (!match || panel.open) return;
+    camera=cameras[(cameras.indexOf(camera)+1)%cameras.length];
+    if (!special.has(match.restart?.kind)) playCamera=camera;
+    paint();
+  }
+  function paint() {
+    renderer.draw(match,{camera,...input.aim()});
+    F.hud.draw(match,renderer,camera,input);
+  }
+  function visibility(playing) {
+    field.hidden=$('#hud').hidden=!playing;
+    $('#setup').hidden=playing;
+  }
+  function setup() {
+    cancelAnimationFrame(request);
+    sound.set(0); resetInput(); match=null;
+    input.restart=null; celebration=0;
+    close(); visibility(false); $('#start').focus({preventScroll:true});
+  }
+  function start() {
+    sound.unlock();
+    if (panel.open) close();
+    cancelAnimationFrame(request);
+    visibility(true);
+    try {
+      renderer ??= new F.Renderer(field);
+      match = new F.Match({home:pick[0],away:pick[1],level:Number($('#level').value),
+        minutes:Number($('#duration').value),seed:Math.floor(Math.random()*4294967296)});
+      camera=playCamera='broadcast';
+      celebration=0;
+      F.hud.init(match);
+      resume();
+    } catch (error) {
+      setup();
+      console.error(error);
+      show('Unable to start','<p id="problem"></p>');
+      $('#problem').textContent=error.message;
+    }
+  }
+  function resume() {
+    if (panel.open) close();
+    if (match.phase==='halftime' || match.phase==='goal') match.advance();
+    if (match.phase==='halftime' || match.phase==='fulltime') return summary();
+    resetInput(); prepare(); sound.set(.36);
+    paint();
+    last=performance.now(); remainder=0; celebration=0;
+    cancelAnimationFrame(request);
+    request=requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    if (!match || panel.open) return;
+    const dt=Math.min(.15,Math.max(0,(now-last)/1000));
+    last=now;
+    remainder+=dt;
+    while (remainder>=1/60 && !celebration) {
+      remainder-=1/60;
+      const kick=match.releasedAt;
+      match.step(input.sample(match,renderer.basis));
+      if (kick!==match.releasedAt) sound.cue('kick');
+      prepare();
+      if (match.phase==='goal') {
+        celebration=1.35;
+        sound.set(1.65); sound.cue('goal');
+        break;
+      }
+      if (match.phase==='halftime' || match.phase==='fulltime') {
+        sound.cue('whistle'); paint(); summary(); return;
+      }
+    }
+    if (celebration) {
+      celebration=Math.max(0,celebration-dt);
+      match.time+=dt;
+      if (!celebration) return summary();
+    }
+    paint();
+    request=requestAnimationFrame(frame);
+  }
+
+  function summary() {
+    if (!match) return;
+    cancelAnimationFrame(request);
+    resetInput(); sound.set(.06);
+    const m=match, [a,b]=m.teams, [x,y]=m.stats;
+    const final=m.phase==='fulltime', goal=m.phase==='goal', half=m.phase==='halftime';
+    const winner=m.score[0]===m.score[1]?'Draw':m.score[0]>m.score[1]?'Victory':'Defeat';
+    const title=m.abandoned?'Match abandoned':final?'Full-time · '+winner:goal?'Goal!':half?'Half-time':'Match paused';
+    const share=Math.round(100*x.possession/(x.possession+y.possession || 1));
+    const stats=[['Possession',x.possession+y.possession?share+'%':'—',x.possession+y.possession?(100-share)+'%':'—'],
+      ['Shots',x.shots,y.shots],['Passes',x.passes,y.passes],['Corners',x.corners,y.corners],['Fouls',x.fouls,y.fouls]];
+    const proceed=final?start:resume;
+    const next=final?'Rematch':half?'Second half':goal?'Continue':'Resume';
+    show(title,`<div class="result"><span>${F.badge(a)}${a.name}</span><b>${m.score.join(' – ')}</b>
+        <span>${F.badge(b)}${b.name}</span></div>
+      ${goal?`<p class="scorer">${m.notice}</p>`:''}
+      <div class="stats">${stats.map(([label,l,r])=>`<div><b>${l}</b>${label}<b>${r}</b></div>`).join('')}</div>
+      <div class="actions">
+        <button class="primary" id="resume">${next}${icon('arrow')}</button>
+        ${final?'':'<button class="glass" id="subs">Squad</button>'}
+        <button class="glass" id="exit">Team selection</button>
+        ${final?'':`<button class="glass" id="commands">${icon('pad')} Controls</button>
+        <button class="glass" id="pauseSound"></button>`}
+      </div>`,final?setup:proceed);
+    $('#resume').onclick=proceed;
+    $('#exit').onclick=setup;
+    if (!final) {
+      $('#commands').onclick=()=>F.menu.help(summary);
+      $('#subs').onclick=()=>F.menu.squad(0,m,summary);
+      $('#pauseSound').onclick=toggleSound;
+      soundButton();
+    }
+  }
+
+  function pause() {
+    if (match && !panel.open) summary();
+  }
+  function keyboard(e) {
+    if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code==='KeyM') {
+      if (!e.repeat) toggleSound();
+      return;
+    }
+    if (!match) return;
+    const key=e.code;
+    if (!F.bindings[key] && !['KeyC','KeyP','Escape'].includes(key)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (key==='KeyC') changeCamera();
+    else if (key==='Escape' || key==='KeyP') pause();
+    else input.down(key,F.bindings[key]);
+  }
+
+  function touchControls() {
+    const stick=$('#stick'), thumb=$('#stick i');
+    let pointer;
+    function steer(e) {
+      if (e.pointerId!==pointer) return;
+      const box=stick.getBoundingClientRect(), radius=box.width*.32;
+      const x=e.clientX-box.left-box.width/2, y=e.clientY-box.top-box.height/2;
+      const scale=Math.max(radius,Math.hypot(x,y));
+      input.stick=[x/scale,y/scale];
+      thumb.style.transform=`translate(${radius*x/scale}px,${radius*y/scale}px)`;
+    }
+    stick.onpointerdown=e=>{
+      if (pointer!=null) return;
+      pointer=e.pointerId; stick.setPointerCapture(pointer); steer(e);
+    };
+    stick.onpointermove=steer;
+    stick.onlostpointercapture=e=>{
+      if (pointer===e.pointerId) {pointer=null; input.stick=[0,0]; thumb.style.transform='';}
+    };
+    const buttons={switch:'Switch',call:'Call',sprint:'Sprint',slide:'Slide',tackle:'Tackle',
+      skill:'Step',roll:'Roll',feint:'Feint',chip:'Chip',lob:'Loft',long:'Long',through:'Deep',
+      short:'Pass',shoot:'Shoot'};
+    for (const [command,label] of Object.entries(buttons)) {
+      const button=document.createElement('button');
+      button.textContent=label;
+      button.dataset.key=command;
+      button.onpointerdown=e=>{
+        button.setPointerCapture(e.pointerId);
+        button.classList.add('active'); input.down(e.pointerId,command);
+      };
+      button.onpointerup=e=>input.up(e.pointerId);
+      button.onlostpointercapture=e=>{button.classList.remove('active');input.up(e.pointerId,true);};
+      $('#touchKeys').append(button);
+    }
+  }
+  F.menu.init();
+  soundButton();
+  if (F.hud.touch) touchControls();
+  $('#start').onclick=start;
+  $('#camera').onclick=changeCamera;
+  $('#pause').onclick=pause;
+  $('#sound').onclick=toggleSound;
+  addEventListener('keydown',keyboard);
+  addEventListener('keyup',e=>input.up(e.code));
+  addEventListener('blur',pause);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) pause();});
+  field.addEventListener('webglcontextlost',e=>{
+    e.preventDefault(); pause(); renderer=null;
+  });
+  field.addEventListener('webglcontextrestored',()=>{
+    renderer=new F.Renderer(field);
+    if (match) paint();
+  });
+})();

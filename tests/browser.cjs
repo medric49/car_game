@@ -154,6 +154,7 @@ async function run() {
     await gallery.waitFor();
     await page.locator('.back').click();
     await listing.waitFor();
+    await require('../games/floodlight-27/tests/browser.cjs')(page,home);
     assert.deepEqual(errors,[]);
     console.log('Chromium passed WebGL, desktop and narrow layouts, audio, setup, driving, results and rematch checks.');
   } finally {

@@ -1,0 +1,62 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../play/input.js');
+const {Controls,bindings} = globalThis.FL;
+const pitch = {restart:null,dir:team=>team===0?1:-1};
+
+test('short, high, through, lofted through, shots and chips charge then fire exactly once',()=>{
+  for (const [key,action] of Object.entries({J:'short',I:'long',L:'through',O:'lob',K:'shoot',U:'chip'})) {
+    const input = new Controls();
+    input.down(key,bindings['Key'+key]);
+    for(let i=0;i<40;i++) assert.equal(input.sample(pitch).action,null);
+    input.up(key);
+    const result = input.sample(pitch);
+    assert.equal(result.action,action);
+    assert.equal(result.power,1);
+    assert.equal(input.sample(pitch).action,null);
+    input.down(1,action);
+    input.up(1,true);
+    assert.equal(input.sample(pitch).action,null);
+  }
+});
+test('movement follows the active camera, with stick and keyboard sharing the same speed limit',()=>{
+  const input=new Controls();
+  input.down('w','up');
+  assert.equal(input.sample(pitch,{x:1,z:0}).x,1);
+  input.stick=[1,0];
+  const {x,z}=input.sample(pitch,{x:1,z:0});
+  assert.ok(x>0 && z>0 && Math.hypot(x,z)<=1);
+  input.reset();
+  assert.equal(input.sample(pitch).x,0);
+});
+test('a new set piece cancels a queued kick and preserves aim across camera changes',()=>{
+  for (const kind of ['corner','penalty','free','indirect']) {
+    const input=new Controls();
+    const m={...pitch,restart:{kind,x:kind==='corner'?52.5:32,z:kind==='corner'?34:0,team:0}};
+    input.down('K','shoot');
+    input.up('K');
+    const start=input.sample(m);
+    assert.equal(start.action,null);
+    input.down('a','left');input.down('w','up');
+    for(let i=0;i<12;i++)input.sample(m);
+    input.up('a'); input.up('w');
+    const {aimX,aimZ,lift}=input.aim();
+    assert.notEqual(aimZ,start.aimZ);
+    assert.ok(lift>start.lift);
+    const changed=input.sample(m,{x:-1,z:0});
+    assert.equal(changed.aimX,aimX);
+    assert.equal(changed.aimZ,aimZ);
+    assert.equal(changed.lift,lift);
+    assert.equal(input.sample(pitch).aimZ,0);
+  }
+});
+test('defending a penalty respects which goal is in use',()=>{
+  for (const dir of [-1,1]) {
+    const m={dir:()=>dir,restart:{kind:'penalty',x:41.5*dir,z:0,team:1}};
+    const input=new Controls();
+    input.prepare(m);
+    input.down('d','right');
+    assert.equal(input.sample(m).z,dir);
+  }
+});
