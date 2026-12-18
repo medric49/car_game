@@ -99,6 +99,37 @@ test('audio waits for a gesture and retains track and mixer settings', t => {
   assert.equal(ctx.state, 'running');
 });
 
+test('audio retries blocked playback on the next gesture without duplicating the scheduler', async t => {
+  const sound = setup(t);
+  const timers = new Set();
+  t.mock.method(globalThis, 'setInterval', fn => { timers.add(fn); return fn; });
+  t.mock.method(globalThis, 'clearInterval', fn => timers.delete(fn));
+  let blocked = true;
+  globalThis.AudioContext = class extends AudioClock {
+    createStereoPanner = undefined;
+    async resume() {
+      if (blocked) throw Error('Playback blocked');
+      await super.resume();
+    }
+    async suspend() { throw Error('Already suspended'); }
+  };
+  sound.unlock();
+  assert.equal(sound.ctx.state, 'suspended');
+  assert.equal(sound.channels.left, sound.channels.mix);
+  blocked = false;
+  sound.unlock();
+  await Promise.resolve();
+  assert.equal(sound.ctx.state, 'running');
+  assert.equal(timers.size, 1);
+  const previous = sound.step;
+  sound.ctx.currentTime += .2;
+  for (const tick of timers) tick();
+  assert.ok(sound.step > previous);
+  sound.suspend(true);
+  sound.unlock();
+  assert.equal(timers.size, 0);
+});
+
 test('all 32 bars of each score loop with scheduled, finite voices', t => {
   const sound = setup(t);
   sound.unlock();

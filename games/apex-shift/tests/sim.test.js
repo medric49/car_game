@@ -88,6 +88,35 @@ test("rear impacts transfer momentum across the lap seam and respect vehicle mas
   assert.ok(afterImpact(2100) > afterImpact(1000));
 });
 
+test("side contact separates a lighter rival farther without reversing progress", () => {
+  const r = race({car: cars[6], opponents: 1});
+  const [heavy, light] = r.drivers;
+  assert.ok(heavy.car.mass > light.car.mass);
+  Object.assign(heavy, {s: 200, speed: 30, offset: -1, lateral: 3});
+  Object.assign(light, {s: 200, speed: 30, offset: 1, lateral: -3});
+  r.step(dt);
+  assert.ok(heavy.s > 200 && light.s > 200);
+  assert.ok(heavy.impact > 0 && light.impact > 0);
+  assert.ok(light.offset - heavy.offset >= 2.15 - 1e-9);
+  assert.ok(light.offset - 1 > -1 - heavy.offset);
+  assert.ok(heavy.lateral < light.lateral);
+});
+
+test("recovery avoids occupied lanes across the lap seam and ignores finished cars", () => {
+  const r = race({opponents: 2, laps: 2});
+  const [p, middle, left] = r.drivers;
+  Object.assign(p, {s: straight.length - 1, offset: -6, speed: 30});
+  Object.assign(middle, {s: 1, offset: 0});
+  Object.assign(left, {s: 2, offset: -2.5});
+  r.resetPlayer();
+  assert.equal(p.offset, 2.5);
+  assert.equal(p.s, straight.length - 1);
+  assert.equal(p.speed, 0);
+  Object.assign(middle, {s: 2 * straight.length, finishTime: 100});
+  r.resetPlayer();
+  assert.equal(p.offset, 0);
+});
+
 test("crossing the starting grid does not award a lap and the clock stops at the line", () => {
   const r = race({track: {...straight, length: 360}, laps: 5});
   const p = advance(r, 1.5);
