@@ -36,7 +36,8 @@
         if (special.has(r.kind)) camera='close';
         else camera=playCamera;
         sound.cue('whistle');
-      } else if (['penalty','free','indirect','corner'].includes(previous?.kind) && match.phase==='play') {
+      } else if (['penalty','free','indirect','corner'].includes(previous?.kind) && match.phase==='play' &&
+          (!match.keeper.locked || match.penalty)) {
         strike={...previous,y:.11,time:match.time};
       } else camera=playCamera;
     }
@@ -74,7 +75,7 @@
     visibility(true);
     try {
       renderer ??= new F.Renderer(field);
-      match = new F.Match({home:pick[0],away:pick[1],level:Number($('#level').value),
+      match = new F.Match({home:pick[0],away:pick[1],styles:F.menu.styles,level:Number($('#level').value),
         minutes:Number($('#duration').value),seed:Math.floor(Math.random()*4294967296)});
       camera=playCamera='broadcast';
       celebration=0;
@@ -148,7 +149,8 @@
       <div class="stats">${stats.map(([label,l,r])=>`<div><b>${l}</b>${label}<b>${r}</b></div>`).join('')}</div>
       <div class="actions">
         <button class="primary" id="resume">${next}${icon('arrow')}</button>
-        ${final?'':'<button class="glass" id="subs">Squad</button>'}
+        ${final?'':`<button class="glass" id="subs">Squad</button>
+          <button class="glass" id="adjust">${icon('plan')} Team tactics</button>`}
         <button class="glass" id="exit">Team selection</button>
         ${final?'':`<button class="glass" id="commands">${icon('pad')} Controls</button>
         <button class="glass" id="pauseSound"></button>`}
@@ -157,6 +159,7 @@
     $('#exit').onclick=setup;
     if (!final) {
       $('#commands').onclick=()=>F.menu.help(summary);
+      $('#adjust').onclick=()=>F.menu.tactics(m,summary);
       $('#subs').onclick=()=>F.menu.squad(0,m,summary);
       $('#pauseSound').onclick=toggleSound;
       soundButton();
@@ -167,19 +170,17 @@
     if (match && !panel.open) summary();
   }
   function keyboard(e) {
-    if (panel.open || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code==='KeyM') {
-      if (!e.repeat) toggleSound();
-      return;
-    }
-    if (!match) return;
-    const key=e.code;
-    if (!F.bindings[key] && !['KeyC','KeyP','Escape'].includes(key)) return;
+    if (panel.open || e.metaKey || e.altKey) return;
+    const button=input.map.button(e.code);
+    if (!button || !match && button!=='sound') return;
+    if (e.ctrlKey && !e.code.startsWith('Control') && !e.code.startsWith('Arrow') &&
+        !input.held('knock')) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (key==='KeyC') changeCamera();
-    else if (key==='Escape' || key==='KeyP') pause();
-    else input.down(key,F.bindings[key]);
+    if (button==='sound') toggleSound();
+    else if (button==='camera') changeCamera();
+    else if (button==='pause') pause();
+    else input.press(e.code,match);
   }
 
   function touchControls() {
@@ -201,7 +202,7 @@
     stick.onlostpointercapture=e=>{
       if (pointer===e.pointerId) {pointer=null; input.stick=[0,0]; thumb.style.transform='';}
     };
-    const buttons={switch:'Switch',call:'Call',sprint:'Sprint',slide:'Slide',tackle:'Tackle',
+    const buttons={switch:'Switch',call:'Call',sprint:'Sprint',slide:'Slide',tackle:'Tackle',l2:'Shield',
       skill:'Step',roll:'Roll',feint:'Feint',chip:'Chip',lob:'Loft',long:'Long',through:'Deep',
       short:'Pass',shoot:'Shoot'};
     for (const [command,label] of Object.entries(buttons)) {
@@ -217,7 +218,7 @@
       $('#touchKeys').append(button);
     }
   }
-  F.menu.init();
+  F.menu.init(input.map);
   soundButton();
   if (F.hud.touch) touchControls();
   $('#start').onclick=start;
@@ -225,7 +226,7 @@
   $('#pause').onclick=pause;
   $('#sound').onclick=toggleSound;
   addEventListener('keydown',keyboard);
-  addEventListener('keyup',e=>input.up(e.code));
+  addEventListener('keyup',e=>input.release(e.code,match,panel.open));
   addEventListener('blur',pause);
   document.addEventListener('visibilitychange',()=>{if (document.hidden) pause();});
   field.addEventListener('webglcontextlost',e=>{

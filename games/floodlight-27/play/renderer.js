@@ -413,7 +413,29 @@
     let eye,target,fov;
     const x=clamp(b.x,-52.5,52.5), z=clamp(b.z,-34,34);
     const h=clamp(b.y*.38,.43,3.6);
-    if(mode==='menu'){
+    const g=m.keeper?.player;
+    if(g && m.keeper.locked && !r && m.phase==='play' && !m.penalty){
+      // Keep both gloves in view even while a teammate carries the ball upfield.
+      // Face up the pitch so left/right dives correspond to the screen.
+      const base=mode==='wide'?24:mode==='end'?17:mode==='close'?9:13;
+      const forward=dir*(x-g.x);
+      const lead=clamp(forward*.35,0,6);
+      fov=52+narrow*15;
+      // Fit the keeper and a wide cross into the horizontal field of view.
+      // Translate sideways instead of rotating the stick axes around the keeper.
+      const span=Math.tan(fov*Math.PI/360)*aspect;
+      const range=Math.max(base,Math.abs(z-g.z)/span*.53-forward*.3,-forward*2.4);
+      const center=g.z+(z-g.z)*range/(2*range+forward*.72);
+      eye=[g.x-dir*range,range*.67+2,center];
+      target=[g.x+dir*lead,.55,center];
+    }else if(g && !r && ['move','rush'].includes(m.keeper.mode) && mode!=='menu'){
+      // Temporary commands need context at both ends, including the outfielder.
+      const span=Math.hypot(x-g.x,z-g.z);
+      const distance=Math.max(29,span*.73/Math.min(1,aspect));
+      target=[(x+g.x)*.5,.4,(z+g.z)*.5];
+      eye=[target[0],distance,target[2]+distance*.8];
+      fov=50;
+    }else if(mode==='menu'){
       eye=[-43+5*Math.sin(t*.092),9.2+3*Math.cos(.11*t),30];
       target=[10,4.8,-5+5*Math.cos(.092*t)];
       fov=51;
@@ -435,13 +457,16 @@
       const penalty=r?.kind==='penalty';
       const deadBall=!!r && (r.kind==='free'||r.kind==='indirect'||penalty);
       // A low angle for shots and a higher, wider crossing view near the flags.
-      const behind=close ? (penalty?6.6:deadBall?7.8:11.8) : 24;
-      const high=close ? (penalty?2.25:deadBall?3.05:7.7) : 17;
-      const ahead=close ? (penalty?6:deadBall?7:6) : 6;
-      const offset=close&&deadBall?2.05-1.3*narrow:0;
+      // Film live play slightly over one shoulder so tackles and footwork
+      // remain visible when the carrier is between the ball and camera.
+      const live=close && !r;
+      const behind=live ? 8.5+1.7*narrow : close ? (penalty?6.6:deadBall?7.8:11.8) : 24;
+      const high=live ? 5.25+narrow : close ? (penalty?2.25:deadBall?3.05:7.7) : 17;
+      const ahead=live ? 3.35 : close && deadBall && !penalty ? 7 : 6;
+      const offset=live ? 2.35-1.7*narrow : close&&deadBall?2.05-1.3*narrow:0;
       eye=[x-dx*behind-dz*offset,high+h*.5,z-dz*behind+dx*offset];
       target=[x+dx*ahead,h+.21,z+dz*ahead];
-      fov=(close ? (penalty?39:deadBall?43:51) : 45) + narrow*21;
+      fov=(live ? 48 : close ? (penalty?39:deadBall?43:51) : 45) + narrow*21;
       if(penalty && close)fov=Math.max(fov,Math.atan(.285/aspect)*360/Math.PI);
       // Stay above the boards when looking inward from very near a boundary.
       if(Math.abs(eye[0])>57 || Math.abs(eye[2])>39)eye[1]=Math.max(eye[1],behind*.66);
@@ -576,7 +601,8 @@
       const camera=cameraFor(m,options,width/height);
       // Smooth the tracking mount without interpolating across camera cuts.
       const dt=m.time-(this.previousTime||0);
-      if(this.previous && this.previousMode===options.camera && this.previousPhase===m.phase &&
+      const mount=options.camera+(m.keeper?.locked?'Keeper':'');
+      if(this.previous && this.previousMode===mount && this.previousPhase===m.phase &&
         this.match===m && dt>=0 && dt<.25 && m.phase==='play'){
         const amount=1-Math.exp(-dt*(options.camera==='close'?12:7));
         for(const key of ['eye','target'])for(let i=0;i<3;i++){
@@ -586,7 +612,7 @@
       this.previous=camera;
       this.match=m;
       this.previousTime=m.time;
-      this.previousMode=options.camera;
+      this.previousMode=mount;
       this.previousPhase=m.phase;
       const v=this.view=projection(camera,width,height);
       this.basis={x:v.right[2],z:-v.right[0]};
