@@ -163,6 +163,24 @@ test('no offside directly from throw, corner or goal kick, but no second touch b
   assert.match(m.notice,/Double touch/);
 });
 
+test('only the assigned thrower can start play and shooting becomes a throw in the aimed direction',()=>{
+  const m = game(), r = m.rules.restart('throw',0,0,34);
+  const other = m.players.find(p=>p.team===0 && p.id!==r.taker);
+  m.kick(other,{action:'short'});
+  assert.equal(m.restart,r);
+  assert.equal(m.ball.last,null);
+  assert.equal(m.stats[0].passes,0);
+  // Aim up the line, away from both short options.
+  m.step({action:'shoot',aimX:1,aimZ:-.1});
+  assert.equal(m.phase,'play');
+  assert.equal(m.players[r.taker].action,'throw');
+  assert.equal(m.ball.last,r.taker);
+  assert.equal(m.stats[0].shots,0);
+  assert.equal(m.stats[0].passes,1);
+  assert.equal(m.ball.target,null);
+  assert.ok(m.ball.vx>0 && m.ball.vz<0 && m.ball.vy>0);
+});
+
 test('a goalkeeper can gather a header, but handling a deliberate kick incurs an indirect kick',()=>{
   const m = play(), keeper = m.players[0];
   m.ball.x = -49;
@@ -220,6 +238,27 @@ test('a lost advantage restores the free kick, a realised advantage defers the c
   }
 });
 
+test('cancel or a touchline exit recalls advantage at the foul spot, with one delayed caution',()=>{
+  for (const cancel of [true,false]) {
+    const m = play(), runner = m.players[6], offender = m.players[14];
+    Object.assign(runner,{x:6,z:31,vx:4});
+    m.carry(runner);
+    m.rules.foul(offender,runner,.65);
+    assert.ok(m.rules.advantage);
+    assert.equal(offender.yellow,0);
+    if (!cancel) Object.assign(m.ball,{owner:null,z:34.05,vz:8});
+    m.step({cancel});
+    assert.equal(m.restart.kind,'free');
+    assert.equal(m.restart.team,0);
+    assert.equal(m.restart.x,6);
+    assert.equal(m.restart.z,31);
+    assert.equal(m.rules.advantage,null);
+    assert.equal(offender.yellow,1);
+    assert.equal(m.stats[1].fouls,1);
+    assert.equal(m.stats[1].yellow,1);
+  }
+});
+
 test('second caution sends off and a team below seven cannot continue',()=>{
   const m = play(), offender = m.players[13];
   m.rules.foul(offender,m.players[6],.6);
@@ -270,6 +309,19 @@ test('dropped ball in a penalty area goes to the keeper and needs two players fo
   exit(m,-53);
   assert.equal(m.restart.kind,'goalKick');
   assert.equal(m.restart.team,0);
+});
+
+test('an untouched drop going out is repeated at the original spot for the same team',()=>{
+  const m = play();
+  m.rules.restart('drop',1,8,31);
+  for (let i=0;i<60 && m.restart;i++) m.step();
+  assert.equal(m.phase,'play');
+  assert.equal(m.ball.last,null);
+  exit(m,9,35);
+  assert.equal(m.restart.kind,'drop');
+  assert.equal(m.restart.team,1);
+  assert.equal(m.restart.x,8);
+  assert.equal(m.restart.z,31);
 });
 
 test('clock starts at kickoff, recovers delays and reverses ends at the break',()=>{
@@ -342,4 +394,33 @@ test('a penalty may finish after time expires, a backwards kick is penalised',()
   n.step({action:'shoot',aimX:-1});
   assert.equal(n.restart.kind,'indirect');
   assert.equal(n.restart.team,1);
+});
+
+test('a last-second penalty can score but outfielders cannot play a rebound after time expires',()=>{
+  for (const half of [1,2]) for (const saved of [true,false]) {
+    const m = play();
+    m.half = half;
+    m.clock = 2700*half-.5;
+    m.rules.restart('penalty',0);
+    // Control the keeper's guess and parry roll. Run the real strike and contact physics.
+    m.rng = () => saved ? .4 : .9;
+    m.step({action:'shoot',aimX:m.dir(0),aimZ:.24,power:.65,lift:.4});
+    assert.ok(m.rules.due());
+    assert.equal(m.phase,'play');
+    assert.equal(m.penalty.saveSide,saved ? 1 : -1);
+    for (let i=0;i<60 && m.phase==='play' && m.ball.last!==11;i++) m.step();
+    if (saved) {
+      assert.equal(m.ball.last,11);
+      assert.equal(m.ball.owner,null);
+      assert.ok(m.ball.vx*m.dir(0)<0);
+      for (let i=0;i<120 && m.phase==='play';i++) m.step();
+      assert.equal(m.ball.last,11,'no outfielder can play the rebound');
+    } else {
+      assert.equal(m.phase,'goal');
+      m.advance();
+    }
+    assert.equal(m.phase,half===1 ? 'halftime' : 'fulltime');
+    assert.deepEqual(m.score,saved ? [0,0] : [1,0]);
+    assert.equal(m.stats[0].shots,1);
+  }
 });

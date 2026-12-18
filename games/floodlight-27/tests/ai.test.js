@@ -47,6 +47,20 @@ test('each higher level reacts sooner and aims a close finish more precisely',()
   }
 });
 
+test('an advanced striker can chip a rushing keeper but shoots when the keeper stays back',()=>{
+  for (const level of [3,5]) for (const rush of [false,true]) {
+    const m=situation(level), striker=m.players[20], keeper=m.players[0];
+    m.ball.x=striker.x=-43;
+    keeper.x=rush ? -45 : -51;
+    m.ai.update();
+    m.time=.3;
+    m.ai.update();
+    const cmd=m.ai.input(striker);
+    assert.equal(cmd.action,level===5 && rush ? 'chip' : 'shoot');
+    assert.ok(cmd.aimX<0);
+  }
+});
+
 test('AI restarts wait for the taker and respect indirect delivery',()=>{
   const m=situation();
   m.phase='restart';

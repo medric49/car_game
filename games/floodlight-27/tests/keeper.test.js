@@ -79,6 +79,17 @@ test('a rush can smother an exposed touch inside the area, never outside',()=>{
   }
 });
 
+test('keeper lock leaves a shot beyond standing reach for the player to save manually',()=>{
+  for (const half of [1,2]) for (const locked of [false,true]) {
+    const m=fixture(half), p=m.keeper.player;
+    Object.assign(m.ball,{x:p.x+.4*m.dir(0),z:1.3,y:1,vx:-12*m.dir(0)});
+    m.step({keeperToggle:locked});
+    assert.equal(m.ball.last,locked ? 20 : p.id);
+    assert.equal(p.action==='dive',!locked);
+    assert.equal(m.ball.vx*m.dir(0)<0,locked);
+  }
+});
+
 test('manual dive saves on the chosen side while diving away leaves an open net',()=>{
   for (const half of [1,2]) for (const side of [-1,1]) {
     const m=fixture(half), p=m.keeper.player;
