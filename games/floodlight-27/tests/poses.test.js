@@ -85,3 +85,17 @@ test('the keeper holds a smothered ball through recovery and makes contact on di
     assert.ok(nearest(action==='punt'?boots:gloves,{x,y,z:0})<.14,action);
   }
 });
+
+test('a running carrier meets the ball with the leading boot on either stride',()=>{
+  const ball={owner:player.id,x:.57,y:.11,z:0};
+  for(const side of [-1,1]){
+    // Sweep a full stride instead of depending on a particular animation phase.
+    const distances=[];
+    for(let i=0;i<24;i++){
+      const {boots}=pose({vx:5,travel:4.1*i/24},{...scene,ball});
+      distances.push(nearest(boots.filter(v=>v[2]*side>0),ball));
+    }
+    assert.ok(Math.min(...distances)>.06 && Math.min(...distances)<.16);
+    assert.ok(Math.max(...distances)>.35);
+  }
+});
