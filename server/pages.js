@@ -23,7 +23,7 @@ function icon(name) {
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
-function layout(title, body, saved = false) {
+function layout(title, body, base, saved = false) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -31,18 +31,18 @@ function layout(title, body, saved = false) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e0f12">
   <title>${escape(title)} · Playdeck</title>
-  <link rel="icon" href="/assets/mark.svg">
-  <link rel="stylesheet" href="/assets/store.css">
-  <script src="/assets/store.js" defer></script>
+  <link rel="icon" href="${base}assets/mark.svg">
+  <link rel="stylesheet" href="${base}assets/store.css">
+  <script src="${base}assets/store.js" defer></script>
 </head>
 <body>
   <header class="top"><div class="shell bar">
-    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="41" height="38">Playdeck</a>
+    <a class="brand" href="${base}"><img src="${base}assets/mark.svg" alt="" width="41" height="38">Playdeck</a>
     <nav aria-label="Main">
-      <a href="/" ${saved ? '' : 'aria-current="page"'}>${icon('discover')}Discover</a>
-      <a href="/saved/" ${saved ? 'aria-current="page"' : ''}>${icon('saved')}Saved</a>
+      <a href="${base}" ${saved ? '' : 'aria-current="page"'}>${icon('discover')}Discover</a>
+      <a href="${base}saved/" ${saved ? 'aria-current="page"' : ''}>${icon('saved')}Saved</a>
     </nav>
-    <form class="search" role="search" action="${saved ? '/saved/' : '/'}">
+    <form class="search" role="search" action="${base}${saved ? 'saved/' : ''}">
       ${icon('search')}<input type="search" aria-label="Search games" placeholder="Search games" name="q" autocomplete="off"><kbd>/</kbd>
     </form>
   </div></header>
@@ -92,7 +92,7 @@ function card(game) {
   </article>`;
 }
 
-function library(games, saved = false) {
+function library(games, saved = false, base = '/') {
   const featured = games.find(game => game.featured) || games[0];
   const heading = saved ? 'Saved games' : 'All games';
   return layout(saved ? 'Saved games' : 'Discover', `
@@ -107,9 +107,9 @@ function library(games, saved = false) {
       <div class="cards" data-layout="${games.length === 1 ? 'list' : 'grid'}">${games.map(card).join('')}</div>
       <div class="empty" hidden>
         ${icon(saved ? 'saved' : 'search')}<h3></h3>
-        <a class="button secondary" href="/">Browse games</a>
+        <a class="button secondary" href="${base}">Browse games</a>
       </div>
-    </section>`, saved);
+    </section>`, base, saved);
 }
 
 function gallery(game) {
@@ -127,9 +127,9 @@ function gallery(game) {
   </section>`;
 }
 
-function detail(game) {
+function detail(game, base = '/') {
   return layout(game.title, `
-    <a href="/" class="back">${icon('back')} All games</a>
+    <a href="${base}" class="back">${icon('back')} All games</a>
     <div class="detail">
       ${gallery(game)}
       <div class="sidebar">
@@ -152,11 +152,11 @@ function detail(game) {
         <p>${escape(game.description)}</p>
         ${game.details ? `<p>${escape(game.details)}</p>` : ''}
       </section>
-    </div>`);
+    </div>`, base);
 }
 
-function missing() {
-  return layout('Page not found', '<div class="empty"><h1>Page not found</h1><a class="button primary" href="/">Browse games</a></div>');
+function missing(base = '/') {
+  return layout('Page not found', `<div class="empty"><h1>Page not found</h1><a class="button primary" href="${base}">Browse games</a></div>`, base);
 }
 
 module.exports = {library, detail, missing};

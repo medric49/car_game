@@ -46,4 +46,6 @@ A wide cover around 2.7:1 with its focal point on the right leaves room for the 
 
 Restart with `npm start` after adding files or changing a listing. Visit `/` and select the card. Its page is `/games/example-game/`, and **Start** navigates to `/games/example-game/play/`. A hosted game can link back with `../`. The catalog serves media under `/games/example-game/media/`. Shared files use `/assets/`.
 
-Run `npm test`. Check card and trailer behavior, the detail page, keyboard navigation and gameplay at narrow and desktop widths. Include a new browser smoke test when a game has a different launch flow.
+Run `npm run lint`, `npm test` and `npm run build`. Check card and trailer behavior, the detail page, keyboard navigation and gameplay at narrow and desktop widths. Include a new browser smoke test when a game has a different launch flow.
+
+The static build discovers the same manifests and places the catalog under `/car_game/` on GitHub Pages. Use relative paths inside the game so that links work under this prefix and on localhost. The pipeline tests the exported site on every branch and publishes it after checks pass on `main`. No workflow change is needed to add a game.

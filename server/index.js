@@ -45,13 +45,19 @@ function serveFile(req, res, file) {
   });
 }
 
-function createApp(root = path.join(__dirname, '..')) {
-  const {games, files} = loadCatalog(root);
+// The HTTP server and static export share routes and a single file allowlist.
+function createSite(root, base = '/') {
+  const {games, files} = loadCatalog(root, base);
   const html = new Map([
-    ['/', pages.library(games)],
-    ['/saved/', pages.library(games, true)],
-    ...games.map(game => [game.base, pages.detail(game)])
+    [base, pages.library(games, false, base)],
+    [base + 'saved/', pages.library(games, true, base)],
+    ...games.map(game => [game.base, pages.detail(game, base)])
   ]);
+  return {files, html, missing: pages.missing(base)};
+}
+
+function createApp(root = path.join(__dirname, '..')) {
+  const {files, html, missing} = createSite(root);
   return function handle(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -63,7 +69,7 @@ function createApp(root = path.join(__dirname, '..')) {
       return res.writeHead(308, {Location: url + '/'}).end();
     }
     const page = html.get(url);
-    const body = page ?? pages.missing();
+    const body = page ?? missing;
     res.writeHead(page ? 200 : 404, {'Content-Type': types.html, 'Content-Length': Buffer.byteLength(body)});
     res.end(req.method === 'HEAD' ? undefined : body);
   };
@@ -86,4 +92,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {createApp, createServer, byteRange};
+module.exports = {createApp, createServer, byteRange, createSite, serveFile};

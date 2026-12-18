@@ -4,3 +4,5 @@ coverage/
 *.log
 
 /generated_images/
+/dist/
+/.dist-*/
