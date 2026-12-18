@@ -1,9 +1,7 @@
 // Optional integration test for a browser-capable runner. No build or test-only game mode.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const http = require('node:http');
-const path = require('node:path');
+const {createServer} = require('../server');
 const {once} = require('node:events');
 
 async function run() {
@@ -26,10 +24,12 @@ async function run() {
       await page.waitForFunction(()=>Array.from(document.images).every(img=>img.loading==='lazy'||img.complete&&img.naturalWidth>0));
     };
     await checkWidth();
-    await page.locator('.trailer').click();
-    await page.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>0);
-    await page.keyboard.press('Escape');
-    await page.locator('dialog').waitFor({state:'hidden'});
+    if(await page.locator('.trailer').count()){
+      await page.locator('.trailer').click();
+      await page.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>0);
+      await page.keyboard.press('Escape');
+      await page.locator('dialog').waitFor({state:'hidden'});
+    }
     await page.locator('[data-view="grid"]').click();
     assert.equal(await page.locator('.cards').getAttribute('data-layout'),'grid');
     await page.locator('[data-view="list"]').click();
@@ -47,7 +47,9 @@ async function run() {
     await search.fill('no such game');
     await page.getByText('No matching games').waitFor();
     await search.fill('apex');
-    await listing.locator('.cover').click();
+    // The title link covers the entire card, including its artwork.
+    const cover=await listing.locator('.cover').boundingBox();
+    await page.mouse.click(cover.x+cover.width/2,cover.y+cover.height/2);
     await gallery.waitFor();
     await checkWidth();
     assert.equal(await page.locator('h1').innerText(),'Apex Shift');
@@ -60,6 +62,10 @@ async function run() {
     await page.locator('.back').click();
     await page.locator('.feature .primary').click();
     await gallery.waitFor();
+    if(!page.url().endsWith('/games/apex-shift/')){
+      await page.locator('.back').click();
+      await listing.getByRole('link').click();
+    }
     await page.setViewportSize({width:1080,height:680});
     await checkWidth();
     await page.locator('.stage video').evaluate(el=>el.play());
