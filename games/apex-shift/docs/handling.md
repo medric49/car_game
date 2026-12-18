@@ -29,7 +29,7 @@ Top speed is in km/h. The four other handling ratings run to 100. Higher means s
 
 ## Simulation details
 
-[sim.js](../src/sim.js) exposes `Racer.cars` and `Racer.Race` without a rendering dependency. Construct a race with `new Racer.Race({track, car, opponents, laps})` using objects from `Racer.tracks` and `Racer.cars`. Advance with `race.step(1 / 120, {gas, brake, handbrake, steer})`. The pedals and handbrake are booleans. Steering ranges from −1 for full left to +1 for full right. Call `race.resetPlayer()` for recovery. The caller owns the countdown, pause and accumulator.
+[sim.js](../play/src/sim.js) exposes `Racer.cars` and `Racer.Race` without a rendering dependency. Construct a race with `new Racer.Race({track, car, opponents, laps})` using objects from `Racer.tracks` and `Racer.cars`. Advance with `race.step(1 / 120, {gas, brake, handbrake, steer})`. The pedals and handbrake are booleans. Steering ranges from −1 for full left to +1 for full right. Call `race.resetPlayer()` for recovery. The caller owns the countdown, pause and accumulator.
 
 Each driver has absolute distance `s` in metres, rightward `offset` in metres, `speed` in m/s and relative `yaw` in radians. In the road frame, lateral demand is speed squared times signed curvature. Tyres provide a limited opposing force. Any remaining demand moves the car outward. The progress calculation accounts for lateral motion and the shorter path on the inside of a turn. The collision model approximates each car with the same road-aligned footprint of 4.65 × 2.15 m. Barriers constrain the centre to 1.1 m inside each road edge.
 
@@ -37,4 +37,4 @@ AI drivers use the same throttle, steering, brakes, grip and contact physics as 
 
 `race.drivers[0]` is always `race.player`. Read `race.standings` for current order. Driver `lap` is one-based. Crossing times are interpolated within the physics step. Driver `lapTimes`, `finishTime` and `race.time` are in seconds. A null finish time means still racing. Finished drivers leave the collision simulation. `impact` and `skid` range from zero to one for camera and sound feedback.
 
-Run `node --test tests/sim.test.js` from the project root. The suite checks grid limits, all car speeds, independent handling effects, collisions, lap timing, finishing order, recovery, deterministic driving and full-grid AI laps on every circuit.
+Run `node --test games/apex-shift/tests/sim.test.js` from the project root. The suite checks grid limits, all car speeds, independent handling effects, collisions, lap timing, finishing order, recovery, deterministic driving and full-grid AI laps on every circuit.

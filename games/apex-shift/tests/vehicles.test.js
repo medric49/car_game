@@ -2,9 +2,9 @@
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-require('../src/engine.js');
-require('../src/sim.js');
-require('../src/vehicles.js');
+require('../play/src/engine.js');
+require('../play/src/sim.js');
+require('../play/src/vehicles.js');
 const {cars, buildCar, Mesh} = globalThis.Racer;
 const models = cars.map(buildCar);
 

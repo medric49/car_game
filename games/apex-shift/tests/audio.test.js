@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../src/audio.js');
+require('../play/src/audio.js');
 
 const { Sound, songs } = globalThis.Racer;
 

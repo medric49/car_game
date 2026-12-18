@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../src/engine.js');
+require('../play/src/engine.js');
 const {Mesh, modelMatrix, cameraBasis} = Racer;
 
 test('primitive buffers grow without losing vertex attributes or winding', () => {

@@ -1,10 +1,12 @@
 {
-  "name": "apex-shift",
+  "name": "playdeck",
   "version": "1.0.0",
   "private": true,
-  "description": "An original, offline, single-player 3D arcade racer",
+  "description": "A self-hosted catalog and launcher for original browser games",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "start": "node server/index.js",
+    "test": "node --test",
+    "test:browser": "node tests/browser.cjs"
   },
   "engines": { "node": ">=20" }
 }

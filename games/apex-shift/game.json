@@ -1,0 +1,27 @@
+{
+  "title": "Apex Shift",
+  "featured": true,
+  "genres": ["Racing", "Arcade"],
+  "players": "Single player",
+  "summary": "Race eight cars across 20 circuits, from city streets to lunar highways.",
+  "description": "Pick a car, choose a circuit and hit the grid. Chase your best lap in a solo time trial or take on up to 11 AI drivers in a race of one to five laps.",
+  "details": "Each car has its own balance of speed, acceleration, grip, braking and stability. Learn the corners in the forest, on the coast, through the desert, in the city and out in orbit.",
+  "controls": [
+    ["Accelerate / brake", "W / S"],
+    ["Steer", "A / D"],
+    ["Handbrake", "Space"],
+    ["Change camera", "C"],
+    ["Recover", "R"],
+    ["Pause", "Esc"]
+  ],
+  "cover": "cover.webp",
+  "card": "card.webp",
+  "logo": "title.svg",
+  "gallery": [
+    {"type": "video", "src": "trailer.webm", "poster": "grid.webp", "label": "Gameplay trailer"},
+    {"type": "image", "src": "garage.webp", "label": "Vanta GT in the rooftop garage"},
+    {"type": "image", "src": "lunar-halo.webp", "label": "Racing under the moon on Lunar Halo"},
+    {"type": "image", "src": "copper-mesa.webp", "label": "Overtaking in the canyons of Copper Mesa"},
+    {"type": "image", "src": "pelican-cove.webp", "label": "The lighthouse bend at Pelican Cove"}
+  ]
+}

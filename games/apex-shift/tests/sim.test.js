@@ -2,8 +2,8 @@
 
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-require("../src/tracks.js");
-require("../src/sim.js");
+require("../play/src/tracks.js");
+require("../play/src/sim.js");
 const {Race, cars, tracks} = globalThis.Racer;
 
 const dt = 1 / 120;

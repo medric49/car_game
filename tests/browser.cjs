@@ -7,15 +7,7 @@ const path = require('node:path');
 const {once} = require('node:events');
 
 async function run() {
-  const root=path.resolve(__dirname,'..');
-  const server=http.createServer((req,res)=>{
-    const file=req.url==='/'?'/index.html':req.url;
-    if(!/^\/(index\.html|style\.css|src\/[a-z]+\.js)$/.test(file)){
-      res.writeHead(404);res.end();return;
-    }
-    res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');
-    res.end(fs.readFileSync(path.join(root,file)));
-  });
+  const server=createServer();
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   let browser;
@@ -25,7 +17,58 @@ async function run() {
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))console.error(m.text())});
-    await page.goto('http://127.0.0.1:'+server.address().port);
+    const home='http://127.0.0.1:'+server.address().port;
+    await page.goto(home);
+    const listing=page.locator('[data-game="apex-shift"]');
+    const gallery=page.locator('.gallery');
+    const checkWidth=async()=>{
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+      await page.waitForFunction(()=>Array.from(document.images).every(img=>img.loading==='lazy'||img.complete&&img.naturalWidth>0));
+    };
+    await checkWidth();
+    await page.locator('.trailer').click();
+    await page.waitForFunction(()=>document.querySelector('dialog video')?.currentTime>0);
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await page.locator('[data-view="grid"]').click();
+    assert.equal(await page.locator('.cards').getAttribute('data-layout'),'grid');
+    await page.locator('[data-view="list"]').click();
+    await listing.locator('.save').click();
+    await page.getByRole('link',{name:'Saved',exact:true}).click();
+    await listing.waitFor();
+    await page.reload();
+    assert.equal(await listing.locator('.save').getAttribute('aria-pressed'),'true');
+    await listing.locator('.save').click();
+    await page.getByText('No saved games yet').waitFor();
+    await page.locator('.brand').click();
+    await page.setViewportSize({width:390,height:844});
+    await checkWidth();
+    const search=page.getByRole('searchbox');
+    await search.fill('no such game');
+    await page.getByText('No matching games').waitFor();
+    await search.fill('apex');
+    await listing.locator('.cover').click();
+    await gallery.waitFor();
+    await checkWidth();
+    assert.equal(await page.locator('h1').innerText(),'Apex Shift');
+    await page.locator('.strip button').nth(1).click();
+    await page.locator('.stage .enlarge:visible').click();
+    await page.locator('dialog img').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.strip button').nth(1).press('ArrowRight');
+    assert.match(await page.locator('.stage .enlarge:visible img').getAttribute('alt'),/Lunar Halo/);
+    await page.locator('.back').click();
+    await page.locator('.feature .primary').click();
+    await gallery.waitFor();
+    await page.setViewportSize({width:1080,height:680});
+    await checkWidth();
+    await page.locator('.stage video').evaluate(el=>el.play());
+    await page.waitForFunction(()=>document.querySelector('.stage video').currentTime>0);
+    await page.locator('.strip button').nth(2).click();
+    assert.ok(await page.locator('.stage video').evaluate(el=>el.paused));
+    await page.getByRole('link',{name:'Start',exact:true}).click();
+    await page.locator('#setup').waitFor();
+    console.log('Playdeck passed catalog, trailer, search, saved games, gallery and launch checks.');
     assert.equal(await page.locator('#error').innerText(),'');
     const title=()=>page.locator('h1').innerText();
     const click=id=>page.locator('#'+id).click();
@@ -101,6 +144,10 @@ async function run() {
     await click('pause');
     await click('exit');
     assert.match(await title(),/Kairo RS/i);
+    await click('leave');
+    await gallery.waitFor();
+    await page.locator('.back').click();
+    await listing.waitFor();
     assert.deepEqual(errors,[]);
     console.log('Chromium passed WebGL, desktop and narrow layouts, audio, setup, driving, results and rematch checks.');
   } finally {

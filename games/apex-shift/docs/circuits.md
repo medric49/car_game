@@ -29,7 +29,7 @@ Distance is measured along the centre of the road in the horizontal plane. Relie
 
 ## How the road works
 
-The game builds each circuit from hand-authored coordinates in [tracks.js](../src/tracks.js). The same sampled centreline drives the world mesh, the minimap and the cars. Periodic cubic B-splines join the corners with continuous curvature. A lookup table stores cumulative distances and continuous bearings at 256 intervals per segment. A binary search converts distance to a spline parameter. Elevation uses a separate spline spaced evenly over the lap.
+The game builds each circuit from hand-authored coordinates in [tracks.js](../play/src/tracks.js). The same sampled centreline drives the world mesh, the minimap and the cars. Periodic cubic B-splines join the corners with continuous curvature. A lookup table stores cumulative distances and continuous bearings at 256 intervals per segment. A binary search converts distance to a spline parameter. Elevation uses a separate spline spaced evenly over the lap.
 
 `Racer.tracks[id].sample(s)` accepts signed progress in metres. Negative progress covers the grid behind the line. Position wraps by lap length. Heading changes by a full revolution on each lap so the camera can interpolate across the line. The grid runs along negative Z through the origin. Positive curvature means a right turn.
 
@@ -47,5 +47,5 @@ The game builds each circuit from hand-authored coordinates in [tracks.js](../sr
 1. Keep existing track IDs stable. Each row in the `plans` array contains the name, biome, difficulty, full width, description, route anchors and height controls.
 2. Plot route anchors as `[right, forward]` in 10 m units. The first four anchors are supplied automatically for the grid. The curve approximates the anchors, so leave space inside a bend.
 3. Supply elevation controls in metres. Four leading zeros keep the start flat. Aim for grades below 7% and bend radii over 38 m, or 90 m on Easy.
-4. Match the circuit ID to a lighting palette and scenery in [world.js](../src/world.js). Update the guide and any catalogue size checks when adding routes.
-5. Run `node --test tests/tracks.test.js` from the project root, then `npm test`. The route suite checks the grid, lap continuity, derivatives, elevation, road clearance and layout variety. Inspect the minimap and drive a lap to check visibility and overtaking room.
+4. Match the circuit ID to a lighting palette and scenery in [world.js](../play/src/world.js). Update the guide and any catalogue size checks when adding routes.
+5. Run `node --test games/apex-shift/tests/tracks.test.js` from the project root, then `npm test`. The route suite checks the grid, lap continuity, derivatives, elevation, road clearance and layout variety. Inspect the minimap and drive a lap to check visibility and overtaking room.

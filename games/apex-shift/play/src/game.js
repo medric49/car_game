@@ -172,6 +172,10 @@
     gl=new Renderer($('scene'));
     menu=new Menu(gl,audio,start);
   }catch(e){fail(e);return}
+  if(window.location?.protocol.startsWith('http')){
+    $('leave').href='../';
+    $('leave').hidden=false;
+  }
   const changeView=()=>{view=(view+1)%3};
   $('view').onclick=changeView;
   $('pause').onclick=pause;
@@ -205,7 +209,7 @@
     }
     if(e.code==='KeyM'&&!e.repeat){menu.toggleMute();return}
     if(state==='setup'){
-      if(keyboardFocus&&e.target.closest('button')&&e.key==='Enter')return;
+      if(keyboardFocus&&e.target.closest('button, a')&&e.key==='Enter')return;
       if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key)){
         e.preventDefault();
         if(e.repeat&&e.key==='Enter')return;

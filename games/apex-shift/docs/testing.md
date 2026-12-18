@@ -2,7 +2,7 @@
 
 ## Node suite
 
-From the repository root with Node 20 or newer, run `npm test`. There are no runtime packages to install. Run one suite with, for example, `node --test tests/sim.test.js`.
+From the repository root with Node 20 or newer, run `npm test`. There are no runtime packages to install. Run one suite with, for example, `node --test games/apex-shift/tests/sim.test.js`.
 
 | File | Checks |
 | --- | --- |
@@ -18,7 +18,7 @@ The full-grid simulation test runs all 11 AI drivers on every course against a s
 
 ## Chromium integration
 
-[The workflow](../.github/workflows/test.yml) runs both the Node suite and [browser.cjs](../tests/browser.cjs) on GitHub Actions. The browser check uses the real game and a temporary loopback server. It checks WebGL startup, a car change, song selection, a space circuit, a narrow viewport, grid options, movement, camera input, recovery and pause. After restarting, it drives one full lap, compares the finish time with the HUD and standings, checks the results at two viewport sizes and starts a rematch before returning to the garage. It reports page exceptions as failures and closes the server and browser when done.
+[The workflow](../../../.github/workflows/test.yml) runs both the Node suite and [browser.cjs](../../../tests/browser.cjs) on GitHub Actions. The browser check uses the real game and a temporary loopback server. It checks WebGL startup, a car change, song selection, a space circuit, a narrow viewport, grid options, movement, camera input, recovery and pause. After restarting, it drives one full lap, compares the finish time with the HUD and standings, checks the results at two viewport sizes and starts a rematch before returning to the garage. It reports page exceptions as failures and closes the server and browser when done.
 
 To run the same browser check on a supported macOS or Linux development machine with npm and network access for the initial tool installation, use a temporary folder outside the repository.
 

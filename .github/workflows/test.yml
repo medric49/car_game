@@ -1,4 +1,4 @@
-name: Apex Shift checks
+name: Playdeck checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -18,5 +18,5 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/apex-test" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/apex-test/node_modules/.bin/playwright" install chromium --only-shell
-      - name: Check WebGL, setup and driving in Chromium
-        run: NODE_PATH="$RUNNER_TEMP/apex-test/node_modules" node tests/browser.cjs
+      - name: Check the marketplace and a complete race in Chromium
+        run: NODE_PATH="$RUNNER_TEMP/apex-test/node_modules" npm run test:browser

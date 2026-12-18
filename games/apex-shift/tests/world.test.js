@@ -2,9 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
-require('../src/engine.js');
-require('../src/tracks.js');
-require('../src/world.js');
+require('../play/src/engine.js');
+require('../play/src/tracks.js');
+require('../play/src/world.js');
 
 const {tracks, buildWorld, themeFor} = globalThis.Racer;
 

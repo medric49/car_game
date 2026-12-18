@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../src/tracks.js');
+require('../play/src/tracks.js');
 const { tracks } = globalThis.Racer;
 
 function near(a, b, tolerance, label) {

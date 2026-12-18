@@ -2,20 +2,20 @@
 
 ## Runtime and screens
 
-Apex Shift is a static game. [index.html](../index.html) loads classic scripts in dependency order so the browser can play directly from a folder. Each script keeps private definitions in a function scope and exposes its small public API on `globalThis.Racer`. The same scripts can be loaded by Node tests.
+Apex Shift is a static game. [index.html](../play/index.html) loads classic scripts in dependency order so the browser can play directly from a folder. Each script keeps private definitions in a function scope and exposes its small public API on `globalThis.Racer`. The same scripts can be loaded by Node tests.
 
 | File | Responsibility |
 | --- | --- |
-| [engine.js](../src/engine.js) | Triangle buffers, primitives, camera axes and car transforms |
-| [tracks.js](../src/tracks.js) | Closed splines, distance lookup and elevation |
-| [sim.js](../src/sim.js) | Vehicle ratings, driver state, AI plans, fixed-step movement, finishing order |
-| [vehicles.js](../src/vehicles.js) | Model construction and wheel ranges |
-| [world.js](../src/world.js) | One seeded scenery mesh and colour palette per course |
-| [renderer.js](../src/renderer.js) | Shader programs, GPU resources, cameras and preview thumbnails |
-| [audio.js](../src/audio.js) | Music scheduler, synthesizers, mix buses and effects |
-| [menu.js](../src/menu.js) | Selection, stats, SVG circuit outlines, settings and control help |
-| [game.js](../src/game.js) | Input events, game clock, UI transitions, pause, HUD and records |
-| [style.css](../style.css) | Overlay layout, narrow-screen alternatives and touch controls |
+| [engine.js](../play/src/engine.js) | Triangle buffers, primitives, camera axes and car transforms |
+| [tracks.js](../play/src/tracks.js) | Closed splines, distance lookup and elevation |
+| [sim.js](../play/src/sim.js) | Vehicle ratings, driver state, AI plans, fixed-step movement, finishing order |
+| [vehicles.js](../play/src/vehicles.js) | Model construction and wheel ranges |
+| [world.js](../play/src/world.js) | One seeded scenery mesh and colour palette per course |
+| [renderer.js](../play/src/renderer.js) | Shader programs, GPU resources, cameras and preview thumbnails |
+| [audio.js](../play/src/audio.js) | Music scheduler, synthesizers, mix buses and effects |
+| [menu.js](../play/src/menu.js) | Selection, stats, SVG circuit outlines, settings and control help |
+| [game.js](../play/src/game.js) | Input events, game clock, UI transitions, pause, HUD and records |
+| [style.css](../play/style.css) | Overlay layout, narrow-screen alternatives and touch controls |
 
 **Setup** has three pages. Garage renders the selected vehicle against the skyline. The circuit page builds the selected course, draws its preview and changes the song to the biome theme. Grid creates a stationary preview race. Confirming starts a fresh race from the selected configuration.
 

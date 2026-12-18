@@ -1,6 +1,6 @@
 # Music and effects
 
-Apex Shift synthesizes six original instrumental loops in the browser. The score lives in [audio.js](../src/audio.js). Playback is local and needs no sample files. Audio begins after a user gesture. On systems without Web Audio the game runs silently.
+Apex Shift synthesizes six original instrumental loops in the browser. The score lives in [audio.js](../play/src/audio.js). Playback is local and needs no sample files. Audio begins after a user gesture. On systems without Web Audio the game runs silently.
 
 | Index | Setting | Song | BPM | Character |
 | --- | --- | --- | ---: | --- |
@@ -32,4 +32,4 @@ The engine approximates six gears from the fraction of top speed. A sawtooth osc
 
 Each score specifies a MIDI root and seven semitone offsets. Chord digits select zero-based scale degrees for eight bars. A hook or reply has two 16-character patterns, one per bar. A digit triggers a note, with 7 representing the next octave. A dot is a rest. Bass degrees are relative to the current chord. Kick and snare use `x` for hits. Swing delays odd sixteenth notes by a fraction of one step.
 
-Run `node --test tests/audio.test.js` to check scheduling across all six full loops, volume changes, engine lifetime, focus and event sounds. These tests simulate the browser's audio clock. For a listening check, change circuits, mute each bus independently, accelerate through a gear change, skid and return to the garage.
+Run `node --test games/apex-shift/tests/audio.test.js` to check scheduling across all six full loops, volume changes, engine lifetime, focus and event sounds. These tests simulate the browser's audio clock. For a listening check, change circuits, mute each bus independently, accelerate through a gear change, skid and return to the garage.
