@@ -6,7 +6,7 @@
   const sound=new F.StadiumSound(), input=new F.Controls();
   const cameras=Object.keys(F.hud.views);
   const special=new Set(['penalty','free','indirect','corner','goalKick','throw']);
-  let match, renderer, camera='broadcast', playCamera=camera;
+  let match, renderer, strike, camera='broadcast', playCamera=camera;
   let last=0, remainder=0, request=0, celebration=0;
   const field=$('#field');
 
@@ -28,23 +28,33 @@
   function prepare() {
     const r=match.restart;
     if (r!==input.restart) {
+      const previous=input.restart;
       input.prepare(match);
       if (r) {
+        strike=null;
         resetInput();
         if (special.has(r.kind)) camera='close';
         else camera=playCamera;
         sound.cue('whistle');
+      } else if (['penalty','free','indirect','corner'].includes(previous?.kind) && match.phase==='play') {
+        strike={...previous,y:.11,time:match.time};
       } else camera=playCamera;
+    }
+    if (strike && match.phase!=='goal' && (match.ball.owner!=null ||
+        match.time-strike.time>1.65 || match.releasedAt>strike.time)) {
+      strike=null;
+      camera=playCamera;
     }
   }
   function changeCamera() {
     if (!match || panel.open) return;
+    strike=null;
     camera=cameras[(cameras.indexOf(camera)+1)%cameras.length];
     if (!special.has(match.restart?.kind)) playCamera=camera;
     paint();
   }
   function paint() {
-    renderer.draw(match,{camera,...input.aim()});
+    renderer.draw(match,{camera,strike,...input.aim()});
     F.hud.draw(match,renderer,camera,input);
   }
   function visibility(playing) {
@@ -54,7 +64,7 @@
   function setup() {
     cancelAnimationFrame(request);
     sound.set(0); resetInput(); match=null;
-    input.restart=null; celebration=0;
+    input.restart=strike=null; celebration=0;
     close(); visibility(false); $('#start').focus({preventScroll:true});
   }
   function start() {
@@ -126,7 +136,10 @@
     const title=m.abandoned?'Match abandoned':final?'Full-time · '+winner:goal?'Goal!':half?'Half-time':'Match paused';
     const share=Math.round(100*x.possession/(x.possession+y.possession || 1));
     const stats=[['Possession',x.possession+y.possession?share+'%':'—',x.possession+y.possession?(100-share)+'%':'—'],
-      ['Shots',x.shots,y.shots],['Passes',x.passes,y.passes],['Corners',x.corners,y.corners],['Fouls',x.fouls,y.fouls]];
+      ['Shots',x.shots,y.shots],['Passes',x.passes,y.passes],['Corners',x.corners,y.corners],['Fouls',x.fouls,y.fouls],
+      ['Offsides',x.offsides||0,y.offsides||0],['Substitutions',...m.subs]];
+    if (x.yellow || y.yellow || x.red || y.red) stats.push(['Yellow / red cards',
+      (x.yellow||0)+' / '+(x.red||0),(y.yellow||0)+' / '+(y.red||0)]);
     const proceed=final?start:resume;
     const next=final?'Rematch':half?'Second half':goal?'Continue':'Resume';
     show(title,`<div class="result"><span>${F.badge(a)}${a.name}</span><b>${m.score.join(' – ')}</b>

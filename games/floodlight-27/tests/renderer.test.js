@@ -63,3 +63,19 @@ test('behind-ball camera follows the restart team, even after a change of ends',
     assert.ok(target[0]*m.dir(team)>0);
   }
 });
+
+test('the set-piece camera stays behind the taker as the ball travels toward goal',()=>{
+  for(const dir of [1,-1])for(const team of [0,1])for(const camera of ['close','end']){
+    const m=fixture('penalty',team?-41.5:41.5,0,dir);
+    m.restart.team=team;
+    const start=FL.cameraFor(m,{camera},16/9);
+    const strike={...m.restart,...m.ball};
+    m.phase='play';
+    m.restart=null;
+    Object.assign(m.ball,{x:52*m.dir(team),y:2,z:3.1});
+    const view=FL.cameraFor(m,{camera,strike},16/9);
+    assert.deepEqual(view.eye,start.eye);
+    const [x,y]=FL.projection(view,1280,720).screen(m.ball.x,m.ball.y,m.ball.z);
+    assert.ok(Math.abs(x-640)<1 && Math.abs(y-360)<1);
+  }
+});

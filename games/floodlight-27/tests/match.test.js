@@ -233,3 +233,28 @@ test('all five AI levels play through both halves and repeat deterministically',
     if (level===3) assert.deepEqual(result,run(level));
   }
 });
+
+test('the AI rests tired players by role at second-half stoppages and preserves referee notices',()=>{
+  const m=fixture();
+  m.rules.endHalf();
+  m.advance();
+  const tired=m.players[12];
+  tired.stamina=.1;
+  const name=tired.name, role=tired.role;
+  m.step();
+  assert.equal(m.subs[1],0);
+  m.clock=60*60;
+  m.rules.restart('free',0,24,1,'Foul');
+  m.step();
+  assert.equal(m.notice,'Foul');
+  assert.equal(m.windows[1],1);
+  assert.equal(m.subs[1],1);
+  assert.notEqual(tired.name,name);
+  assert.equal(tired.role,role);
+  assert.equal(tired.stamina,1);
+  m.players[13].stamina=.15;
+  m.rules.restart('free',0,36,1);
+  m.step();
+  assert.equal(m.windows[1],1);
+  assert.equal(m.subs[1],1);
+});

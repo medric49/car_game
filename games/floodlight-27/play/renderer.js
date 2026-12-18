@@ -394,6 +394,17 @@
 
   function cameraFor(m,options,aspect) {
     const mode=options.camera || 'broadcast';
+    // Keep the chosen mount through the strike. Pan toward the ball instead of
+    // jumping to the midfield camera the moment the taker makes contact.
+    if(options.strike && (mode==='end'||mode==='close')) {
+      const r=options.strike;
+      const base=cameraFor({phase:'restart',restart:r,ball:r,dir:t=>m.dir(t)},{camera:mode},aspect);
+      const distance=Math.hypot(m.ball.x-r.x,m.ball.z-r.z);
+      const amount=clamp(distance/9,0,1);
+      const ball=[m.ball.x,m.ball.y,m.ball.z];
+      base.target=base.target.map((v,i)=>mix(v,ball[i],amount));
+      return base;
+    }
     const b=m.ball || {x:0,z:0,y:.11};
     const r=m.phase==='restart'?m.restart:null;
     const dir=m.dir ? m.dir(r?.team ?? 0) : 1;

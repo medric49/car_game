@@ -24,9 +24,9 @@ Pick either shirt or team name to search clubs or countries. You control the hom
 
 Hold a pass or shot to charge power and release it to kick. Point toward a teammate for a directed pass. A through ball leads the runner. The marked player automatically attempts to collect an incoming pass. To play off the ball, switch away from the carrier with Q, run into space and use H to call for a pass. On touchscreens, use the stick and the labeled buttons in landscape orientation.
 
-The camera moves closer for set pieces. Aim left or right and adjust height with up or down. Try I to cross a corner and K to strike a free kick or penalty. C changes the angle without moving the aim. On an opposing penalty, hold left or right to commit the goalkeeper to a side. The computer handles normal keeper positioning and distribution.
+The camera moves closer for set pieces. Aim left or right and adjust height with up or down. Try I to cross a corner and K to strike a free kick or penalty. C changes the angle without moving the aim. The camera follows the strike before returning to your normal view. On an opposing penalty, hold left or right to commit the goalkeeper to a side. The computer handles normal keeper positioning and distribution.
 
-Open **Pause → Squad** during a stoppage or **Squad** at half-time. Pick the outgoing player and then their replacement. They take the same position. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time.
+Open **Pause → Squad** during a stoppage or **Squad** at half-time. Pick the outgoing player and then their replacement. They take the same position. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
 
 ## Scope
 

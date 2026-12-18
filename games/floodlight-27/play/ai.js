@@ -80,6 +80,7 @@
     update() {
       const m=this.m,b=m.ball;
       if(m.phase!=='play') {
+        if (m.phase==='restart' && m.half===2 && m.restart.elapsed===0) this.useBench();
         this.lastPhase=m.phase;
         this.lastOwner=null;
         return;
@@ -105,6 +106,26 @@
         if(!changed && m.time+1e-8<this.next[side]) continue;
         this.next[side]=m.time+skill.delay;
         this.plan(side,sides[side],sides[1-side],owner,path,team===side);
+      }
+    }
+
+    // The visiting coach can make two like-for-like changes at a stoppage.
+    // Leave a window for the closing minutes and keep carded players' history.
+    useBench() {
+      const m=this.m;
+      const budget=m.clock<55*60 ? 0 : m.clock<68*60 ? 1 : m.clock<78*60 ? 2 : 3;
+      if (!m.canSub(1) || m.windows[1]>=budget) return;
+      const urgency=p=>(1-p.stamina)*25 + p.yellow*5;
+      const candidates=m.players.filter(p=>p.team===1 && !p.red && p.role!=='GK' &&
+        (p.stamina<.74 || p.yellow) && p.id!==m.restart.taker)
+        .sort((a,b)=>urgency(b)-urgency(a));
+      let changes=0;
+      for (const p of candidates) {
+        if (changes===2 || !m.canSub(1)) break;
+        const bench=m.bench[1];
+        const best=bench.reduce((i,q,j)=>q.role===p.role && (i<0 || q.rating>bench[i].rating) ? j : i,-1);
+        if (best<0 || p.rating-urgency(p)>bench[best].rating) continue;
+        if (m.substitute(1,p.id,best)) changes++;
       }
     }
 

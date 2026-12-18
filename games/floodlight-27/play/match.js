@@ -102,7 +102,8 @@
       // A replacement assumes the position on the pitch, including the goalkeeper's duties.
       const oldName = p.name, role = p.role;
       Object.assign(p, replacement, {role, yellow:0, stamina:1, travel:0, cooldown:0, action:'', anim:0});
-      this.say(replacement.name + ' on for ' + oldName);
+      // A CPU change must not hide the referee's explanation of the stoppage.
+      if (!team || !this.notice) this.say(replacement.name + ' on for ' + oldName);
       return true;
     }
 
