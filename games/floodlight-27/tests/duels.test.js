@@ -62,6 +62,25 @@ test('front tackles still win a visible ball and a late rear slide can be penali
   assert.equal(m.restart.kind,'free');
 });
 
+test('a clean tackle on an exposed ball stops a skill move and the carrier recovers from the fall',()=>{
+  for (const angle of [0,Math.PI]) {
+    const {m,carrier,defender}=drill(angle);
+    Object.assign(defender,{x:1.35*Math.cos(angle),z:0});
+    m.trick(carrier,{action:'roll'});
+    m.carry(carrier);
+    m.rng=()=>.5;
+    m.challenge(defender,{action:'tackle'});
+    assert.equal(m.ball.owner,defender.id);
+    assert.equal(carrier.skillTime,0);
+    assert.equal(carrier.action,'fall');
+    assert.equal(m.stats[0].fouls,0);
+    run(m,30);
+    assert.equal(carrier.action,'');
+    assert.equal(carrier.duelPose,'');
+    assert.equal(m.ball.owner,defender.id);
+  }
+});
+
 test('a missed slide commits the defender to a decelerating run before steering returns',()=>{
   for (const angle of [0,Math.PI/2]) {
     const {m,defender,carrier}=drill(angle);
