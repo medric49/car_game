@@ -79,3 +79,36 @@ test('the set-piece camera stays behind the taker as the ball travels toward goa
     assert.ok(Math.abs(x-640)<1 && Math.abs(y-360)<1);
   }
 });
+test('a locked keeper and a wide cross stay in frame at either end of the pitch',()=>{
+  for(const [w,h] of [[1280,720],[390,844]]) for(const dir of [-1,1]) {
+    for(const camera of ['broadcast','wide','end','close']) {
+      for(const x of [-51,-43,-30,0,50]) for(const z of [-34,-12,0,8,34]) {
+        const m=fixture(null,x,z,dir);
+        const player={x:-50*dir,z:-2};
+        m.keeper={player,locked:true};
+        const view=FL.projection(FL.cameraFor(m,{camera},w/h),w,h);
+        assert.ok(Math.abs(view.right[2]-dir)<1e-12);
+        for(const point of [player,m.ball]) {
+          const [u,v]=view.screen(point.x,point.y??0,point.z);
+          assert.ok(u>0&&u<w&&v>0&&v<h,[camera,w,dir,x,z,u,v].join(' '));
+        }
+      }
+    }
+  }
+});
+
+test('the live close camera frames both players from boots to shoulders during a duel',()=>{
+  for (const dir of [-1,1]) for (const [w,h] of [[1280,720],[390,844],[844,390]]) {
+    for (const z of [0,-28,28]) {
+      const m=fixture(null,12,z,dir);
+      const view=FL.projection(FL.cameraFor(m,{camera:'close'},w/h),w,h);
+      for (const offset of [-.9,0,.9]) {
+        const [x,feet]=view.screen(11.55*dir,.02,z+offset);
+        const [headX,head]=view.screen(11.55*dir,2.06,z+offset);
+        assert.ok(x>.1*w && x<.9*w && headX>.1*w && headX<.9*w);
+        assert.ok(feet<h*.9 && head>h*.1);
+        assert.ok(feet-head>h*(w>h?.14:.08));
+      }
+    }
+  }
+});

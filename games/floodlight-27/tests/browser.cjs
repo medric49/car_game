@@ -13,12 +13,63 @@ module.exports=async function football(page,home) {
   await $('#home .choose').waitFor();
   for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1080,height:680}]) {
     await page.setViewportSize(viewport);
-    for(const key of ['#home .choose','#away .choose','#swap','#level','#duration','#start']) {
+    for(const key of ['#home .choose','#away .choose','#swap','#tactics','#level','#duration','#start']) {
       const rect=await $(key).boundingBox();
       assert.ok(rect && rect.x>=0 && rect.y>=0 && rect.x+rect.width<=viewport.width+1 &&
         rect.y+rect.height<=viewport.height+1, key+' outside '+JSON.stringify(viewport));
     }
+    await click('#help');
+    const dialog=await $('#panel').boundingBox();
+    assert.ok(dialog.x>=0 && dialog.y>=0 && dialog.x+dialog.width<=viewport.width+1 &&
+      dialog.y+dialog.height<=viewport.height+1);
+    await click('[data-section="1"]');
+    assert.equal(await $('#assignments [data-bind]').count(),12);
+    await click('[data-bind="dRight"]');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.querySelector('#done')?.textContent==='Done');
+    await click('#done');
+    await click('#tactics');
+    assert.equal(await $('#shape circle').count(),11);
+    assert.equal(await $('[data-style]').count(),5);
+    await click('[data-style="slow"]');
+    await click('[data-phase="defence"]');
+    assert.equal(await $('[data-style]').count(),4);
+    await click('[data-style="role"]');
+    await click('#dismiss');
+    assert.equal(await $('#tactics b').textContent(),'Balanced · Balanced');
   }
+  await click('#tactics');
+  await click('[data-style="counter"]');
+  await click('[data-phase="defence"]');
+  await click('[data-style="high"]');
+  await click('#applyPlan');
+  // Verify that the editor works with real keyboard events and reloads.
+  await click('#help');
+  await page.keyboard.down('Space');
+  await $('[data-pad="r3"].lit').waitFor();
+  await page.keyboard.up('Space');
+  await click('[data-layout="arrows"]');
+  await click('[data-scheme="alternate"]');
+  assert.match(await $('[data-bind="square"]').innerText(),/Shoot/i);
+  await click('[data-bind="r2"]');
+  await page.keyboard.press('s');
+  assert.equal(await $('#done').innerText(),'Swap keys');
+  await click('#done');
+  await page.reload();
+  assert.equal(await $('#tactics b').textContent(),'Counter · High line');
+  await click('#help');
+  assert.equal(await $('[data-layout="arrows"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await $('[data-scheme="alternate"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await $('[data-bind="r2"] kbd').innerText(),'S');
+  assert.equal(await $('[data-bind="cross"] kbd').innerText(),'E');
+  await click('#restore');
+  await click('#done');
+  assert.equal(await $('[data-bind="cross"] kbd').innerText(),'S');
+  await click('[data-layout="wasd"]');
+  await click('[data-scheme="classic"]');
+  await click('[data-bind="cross"]');
+  await page.keyboard.press('b');
+  await click('#done');
   await click('#home .choose');
   await click('[data-kind="country"]');
   await $('input[type=search]').fill('Gabon');
@@ -36,29 +87,50 @@ module.exports=async function football(page,home) {
   await $('#hud').waitFor();
   assert.equal(await $('#left').innerText(),'GAB');
   assert.match(await $('#restart').innerText(),/Kick-off/);
+  assert.match(await $('#restart').innerText(),/Press B to pass/);
+  assert.equal(await $('#gauges .gauge').count(),22);
+  assert.equal(await $('#gauges .meter').count(),44);
+  assert.equal(await $('#gauges .selected').count(),1);
+  assert.deepEqual(await $('#footballer output').allTextContents(),['100%','100%']);
   await click('#pause');
+  await click('#adjust');
+  assert.equal(await $('#choice-defence').textContent(),'High line');
+  await click('[data-style="short"]');
+  await click('[data-phase="defence"]');
+  await click('[data-style="deep"]');
+  await click('#applyPlan');
   await click('#subs');
+  assert.equal(await $('.roster .readings').count(),11);
   await click('[data-out="1"]');
   await click('[data-in="1"]');
   assert.match(await $('#panel p').innerText(),/1 \/ 6/);
   await click('#dismiss');
   await click('#resume');
   for (const view of ['Wide','End line','Close','Broadcast']) {
-    await page.keyboard.press('c');
+    await page.keyboard.press('u');
     assert.equal(await $('#camera span').innerText(),view);
   }
-  await page.keyboard.press('j');
+  await page.keyboard.press('b');
   await page.waitForFunction(()=>document.getElementById('clock').textContent!=='00:00');
-  await page.keyboard.down('d');
-  await page.keyboard.press('h');
-  await page.keyboard.up('d');
+  await page.keyboard.press('g');
+  await page.waitForFunction(()=>document.querySelector('#footballer span').textContent.startsWith('GK ·'));
+  assert.match(await $('#hint').innerText(),/Dive/);
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Escape');
   await $('#resume').waitFor();
   await click('#commands');
   await $('.controls').waitFor();
-  await click('#dismiss');
+  await click('[data-bind="l3"]');
+  await page.keyboard.press('f');
+  await click('#done');
+  await click('#resume');
+  await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('F  Exit GK'));
+  await page.keyboard.press('f');
+  await page.waitForFunction(()=>!document.querySelector('#footballer span').textContent.startsWith('GK ·'));
+  await page.keyboard.press('Escape');
   await click('#exit');
+  assert.equal(await $('#tactics b').textContent(),'Short passes · Deep');
   await click('#back');
   await $('.gallery').waitFor();
-  console.log('Floodlight 27 passed selection, layouts, substitutions, WebGL kick-off, cameras, pause and exit.');
+  console.log('Floodlight 27 passed selection, layouts, remapping, substitutions, WebGL kick-off, cameras, goalkeeper control, pause and exit.');
 };

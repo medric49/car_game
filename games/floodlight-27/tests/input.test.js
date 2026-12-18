@@ -2,15 +2,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../play/input.js');
-const {Controls,bindings} = globalThis.FL;
+const {Controls} = globalThis.FL;
 const pitch = {restart:null,dir:team=>team===0?1:-1};
 
 test('short, high, through, lofted through, shots and chips charge then fire exactly once',()=>{
-  for (const [key,action] of Object.entries({J:'short',I:'long',L:'through',O:'lob',K:'shoot',U:'chip'})) {
+  for (const [key,action] of [['KeyL','short'],['KeyK','long'],['KeyO','through'],['KeyO','lob'],['Semicolon','shoot'],['Semicolon','chip']]) {
     const input = new Controls();
-    input.down(key,bindings['Key'+key]);
+    if (action==='lob' || action==='chip') input.press('KeyI',pitch);
+    input.press(key,pitch);
     for(let i=0;i<40;i++) assert.equal(input.sample(pitch).action,null);
-    input.up(key);
+    input.release(key,pitch);
     const result = input.sample(pitch);
     assert.equal(result.action,action);
     assert.equal(result.power,1);

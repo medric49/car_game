@@ -431,7 +431,7 @@
         m.added = 0;
         this.started = false;
         this.lost = 0;
-        for (const p of m.players) p.stamina = Math.min(1, p.stamina + .15);
+        for (const p of m.players) F.Fitness.halftime(p);
         this.restart('kickoff',1);
       }
     }

@@ -2,29 +2,104 @@
 
 Play an 11-a-side friendly against the computer. From the repository root, run `npm start`, open [Playdeck](http://127.0.0.1:3000/), choose **Floodlight 27** and select **Start**. The game needs WebGL 2 and has no package or external network dependencies.
 
-Pick either shirt or team name to search clubs or countries. You control the home team. Use the swap button to reverse the fixture. Choose Rookie, Amateur, Professional, Elite or Legendary and a 3, 5 or 10 minute match. Select **Kick off** and tap **J** to make the first pass. Each half represents 45 minutes plus stoppage time. Teams change ends at half-time. Draws stand.
+Pick either shirt or team name to search clubs or countries. You control the home team. Use the swap button to reverse the fixture. Choose Rookie, Amateur, Professional, Elite or Legendary and a 3, 5 or 10 minute match. Select **Kick off** and tap **L** to make the first pass with the default controls. Each half represents 45 minutes plus stoppage time. Teams change ends at half-time. Draws stand.
 
 ![A free kick in Floodlight 27](media/freekick.webp)
 
+## Team tactics
+
+Select **Team tactics** before kick-off or while paused. Pick a **Build-up style** and a **Defensive style**, then select **Apply tactics**. Closing the dialog discards the draft. The pitch preview uses the current shirt numbers and illustrates each shape attacking from left to right. Your choices apply to your team, take effect when play resumes and persist in this browser when local storage is available. Both styles start on **Balanced**.
+
+These choices adjust your 4-3-3 as play develops. You can still call a specific run, change mentality or order a team press.
+
+| Build-up style | What to expect |
+| --- | --- |
+| Balanced | A mix of forward runs and nearby passing options. |
+| Short passing | Teammates move closer to form triangles and offer quick passes. |
+| Counter | For six seconds after regaining possession, forwards break into space while the fullbacks stay deeper. |
+| Fast build-up | Midfielders and fullbacks push forward early, which can tire them out. |
+| Slow build-up | Players offer return passes behind the ball and wait for a good opening. |
+
+| Defensive style | What to expect |
+| --- | --- |
+| Balanced | The back four shift together to cover the ball. |
+| High line | Defenders step up and press earlier, leaving space for through balls behind them. |
+| Deep / conservative shape | The back line narrows and the wingers drop to help protect the box. |
+| Role-driven coverage | Fullbacks track wide runners, centre-backs mark central threats and a midfielder screens the defence. |
+
+## Sprinting and physical challenges
+
+Every player has two bars overhead. **Green** tracks stamina for the match. **Blue** tracks the current sprint reserve. Check the bottom left panel or pause and open **Squad** for percentages. A fresh player can sprint for about six seconds before slowing to a jog. Release R2 or stop moving to recover. An exhausted player needs roughly a third of the blue bar before sprinting again. Recovery is faster at rest. Half-time restores the sprint reserve and some stamina. Substitutes start fresh.
+
+Hold **L2** (Slash on WASD, C on Arrows) to jockey. Run shoulder to shoulder with a ball carrier to jostle them, then time a standing tackle as they lose balance. Sustained contact can force a heavy touch that either player can chase. Trying to reach through the carrier from behind risks a foul. On the ball, hold the same key to shield against pressure. On touchscreens, hold **Shield** or **Jostle**. Use the **Close** camera for a better view of shoulder contact and footwork.
+
+## Set up your keyboard
+
+Open **Controls** before kick-off or from the pause menu. Choose a keyboard layout and a controller scheme independently. The starting layouts follow [EA's FC 27 PC keyboard guide](https://help.ea.com/en/articles/ea-sports-fc/mouse-keyboard/). Floodlight adds a separate virtual right stick, a goalkeeper lock and its own tactical shortcuts.
+
+Select **Buttons**, **Directions** or **Shortcuts**, choose a binding and press the new key. If another button uses that key, choose **Swap keys** to trade their assignments. **Esc** cancels a change and stays reserved for pause. Press a mapped key to test it on the controller diagram. **Moves** and **Goalkeeper** show combinations using your current keys.
+
+Each layout keeps its own custom keys. Changes save automatically in this browser when local storage is available. To restore just the active layout, select **Reset layout** and confirm with **Reset keys**.
+
+| Virtual control | WASD (default) | Arrows | Classic action in attack / defence |
+| --- | --- | --- | --- |
+| Left stick (L) | W A S D | ↑ ← ↓ → | Move relative to the camera |
+| Right stick (R) | ↑ ← ↓ → | I J K L | Skill move / directional player switch |
+| X | L | S | Ground pass / contain |
+| Triangle | O | W | Through ball / rush keeper |
+| Circle | Semicolon | D | Shoot / standing tackle |
+| Square | K | A | Cross or lob / slide tackle |
+| L1 | I | Q | Send a runner / switch defender |
+| R1 | Comma | Z | Call a teammate short / teammate pressure |
+| L2 | Slash | C | Shield / jockey and jostle |
+| R2 | P | E | Sprint |
+| L3 | G | G | Toggle goalkeeper lock |
+| R3 | Space | Space | Flick the ball up / position keeper |
+| D-pad up, left, right, down | F1 F2 F3 F4 | F1 F2 F3 F4 | Adjust tactics |
+
+**Alternate** swaps Circle and Square. With WASD, **K** shoots or tackles and **Semicolon** crosses or slides. With Arrows, **A** shoots or tackles and **D** crosses or slides. Combinations using those buttons follow the selected scheme. In the instructions below, **X** refers to the controller's cross button, mapped to **L** or **S**. The physical X key is a separate shortcut.
+
 ## Playing
 
-| Action | Keyboard |
+The examples below use **WASD + Classic**. Hold a pass or shot to build power and release to kick. Point toward a teammate for a directed pass. On touchscreens, use the stick and labeled buttons in landscape.
+
+- **Change pace.** Move with WASD and hold P to sprint. Hold Comma for a controlled dribble, then press P while moving to accelerate past a defender. Bursts cost stamina. Hold I to strafe or Slash to protect the ball.
+- **Create space.** Tap I to send a teammate forward or tap Comma to bring one short. Use O to lead a runner, I + O to lift the pass over defenders, Comma + O for a precision through ball, I + L for a one-two or Comma + L for a driven pass.
+- **Play off the ball.** Press M (V on Arrows) or L3 + R3 to toggle player lock. Flick the right stick toward a teammate, move into space and tap X to ask for a pass.
+- **Finish.** Hold I, Comma, Slash or J while shooting for a chip, finesse shot, flair shot or power shot. The power modifier is F on Arrows. For a fake shot, press X while charging the shot. Period (X key on Arrows) cancels a kick.
+- **Defend.** Tap I to switch or flick the right stick toward a specific defender. Hold L to contain, Slash to jockey or Period to sprint jockey. Hold Comma to bring a second defender or combine it with a tackle for a harder challenge.
+- **Adjust tactics.** F1 and F4 raise and lower attacking intent. F2 toggles width and F3 toggles team press. Keys 1–5 directly select a mentality from all-out defence to all-out attack, with 3 balanced.
+- **Change view.** U (R on Arrows) cycles through broadcast, wide, end line and close views. N toggles audio and Esc pauses.
+
+### Skill moves
+
+Keep moving with the left stick and perform tricks with the right stick. You can also hold Right Shift + arrows on WASD or Left Shift + arrows on Arrows. Directions below follow the ball carrier's facing direction when the sequence starts. For example, if the player is running to the right of the screen, forward is → and the player's right is ↓.
+
+| Move | Right-stick gesture |
 | --- | --- |
-| Move relative to the camera | WASD or arrows |
-| Sprint | Shift |
-| Short pass / long aerial pass | J / I |
-| Through ball / lofted through ball | L / O |
-| Shoot / chip | K / U |
-| Call for a pass off the ball / trigger a run in possession | H |
-| Change controlled player, including while in possession | Q |
-| Stepover / ball roll / body feint | E / R / F |
-| Standing tackle / slide | Space / X |
-| Cycle broadcast, wide, end line and close views | C |
-| Pause / mute | Esc or P / M |
+| Body feint | Tap either side or back |
+| Ball roll | Hold either side for about a fifth of a second |
+| Stepover | Forward, then either side |
+| Heel flick | Forward then back, or back then forward |
+| Rainbow | Back, forward, release, forward again |
+| Elastico | Left, back, right or the reverse |
+| Roulette | Back, left, forward, right or back, right, forward, left |
+| Knock-on | Flick a direction while sprinting or holding Left Ctrl |
+| Ball flick | Tap R3 or the equals key (backquote on Arrows) |
 
-Hold a pass or shot to charge power and release it to kick. Point toward a teammate for a directed pass. A through ball leads the runner. The marked player automatically attempts to collect an incoming pass. To play off the ball, switch away from the carrier with Q, run into space and use H to call for a pass. On touchscreens, use the stick and the labeled buttons in landscape orientation.
+Roll through the sequence quickly, then release the stick before starting another. With the Arrows layout, Left Ctrl + arrows also works for a knock-on.
 
-The camera moves closer for set pieces. Aim left or right and adjust height with up or down. Try I to cross a corner and K to strike a free kick or penalty. C changes the angle without moving the aim. The camera follows the strike before returning to your normal view. On an opposing penalty, hold left or right to commit the goalkeeper to a side. The computer handles normal keeper positioning and distribution.
+### Goalkeeping
+
+Hold Triangle to rush out, or double-tap it to cover the centre. Hold Space to cover the far post and add movement or right-stick directions to steer the keeper. Release Space to return to automatic positioning.
+
+Press G to stay in goal. Move with the left stick, hold L1 for automatic positioning and use the right stick to dive. In Classic, Square requests a catch and Circle a punch. Press G again to return to the outfield.
+
+Press R1 for a pickup where handling is allowed. With the ball in hand, X throws, Circle or Square punts and Triangle drops the ball at your feet. Hold R1 with a throw or punt for a driven release. A keeper who has released the ball cannot pick it up again until another player touches it.
+
+### Restarts and substitutions
+
+The camera moves closer for set pieces. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive.
 
 Open **Pause → Squad** during a stoppage or **Squad** at half-time. Pick the outgoing player and then their replacement. They take the same position. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
 
@@ -37,9 +112,10 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 ## Code and tests
 
 - `play/teams.js` defines the roster and deterministic appearance, crest and kit generation.
-- `play/match.js`, `play/ai.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
+- `play/match.js`, `play/ai.js`, `play/keeper.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
 - `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2.
-- `play/input.js` maps camera-relative controls and set-piece aim. `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
+- `play/menus.js` renders the controls editor. `play/keymap.js` maps physical keyboard codes to virtual buttons and stores custom layouts and the active scheme in `floodlight.controls.v1`. `play/input.js` resolves context, holds, combinations and camera-relative aim. `play/gestures.js` interprets right-stick sequences in the player's local frame.
+- `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
 - `game.json` and `media/` supply Playdeck's listing, artwork and captures. The silent trailer is a montage of rendered match sequences.
 
 Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. The shared browser suite runs `tests/browser.cjs` for the selection and in-match flows.

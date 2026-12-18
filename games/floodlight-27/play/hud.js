@@ -36,7 +36,59 @@
   const nodes = Object.fromEntries(['clock','goals','nameplate','charge','footballer','event','hint','restart']
     .map(id=>[id,$('#'+id)]));
   const left = $('#left'), right = $('#right'), cam = $('#camera span');
-  const bar = $('#charge i'), shirt = $('#footballer strong'), name = $('#footballer span'), energy = $('#footballer i');
+  const bar = $('#charge i'), shirt = $('#footballer strong'), name = $('#footballer span');
+  const vitals = Array.from(document.querySelectorAll('#footballer .vitals'),row=>({
+    fill:row.querySelector('i'), value:row.querySelector('output')
+  }));
+  const gauges = $('#gauges');
+  let playerBars;
+  function fitness(m,renderer) {
+    const selected=m.players[m.selected];
+    [selected.stamina,selected.sprintEnergy].forEach((amount,index)=>{
+      const pct=Math.round(amount*100);
+      vitals[index].fill.style.transform='scaleX('+amount+')';
+      text(vitals[index].value,pct+'%');
+    });
+    nodes.footballer.classList.toggle('low',selected.stamina<.25);
+    nodes.footballer.classList.toggle('spent',selected.exhausted);
+    const width=window.innerWidth, height=window.innerHeight;
+    // Place the controlled player first. Stack nearby opponents' bars above
+    // the name and reserve instead of merging them during shoulder contact.
+    const visible=[];
+    for (const p of m.players) {
+      const gauge=playerBars[p.id],root=gauge.root;
+      const active=p.id===m.selected;
+      const point=!p.red && renderer.screen(p.x,active?2.63:2.06,p.z);
+      if (!point || point[0]<0 || point[0]>=width || point[1]<0 || point[1]>=height) {
+        if(!root.hidden) root.hidden=true;
+        continue;
+      }
+      if(root.hidden) root.hidden=false;
+      gauge.x=Math.round(point[0]);
+      gauge.y=Math.round(point[1]);
+      gauge.active=active;
+      gauge.halfWidth=active ? Math.min(30,Math.max(16,width*.015)) : Math.min(20,Math.max(9,width*.00975));
+      visible.push(gauge);
+      root.classList.toggle('selected',active);
+      root.classList.toggle('running',p.sprinting);
+      root.classList.toggle('low',p.stamina<.25);
+      root.classList.toggle('spent',p.exhausted);
+      gauge.energy.style.transform='scaleX('+p.stamina+')';
+      gauge.reserve.style.transform='scaleX('+p.sprintEnergy+')';
+    }
+    visible.sort((a,b)=>Number(b.active)-Number(a.active)||b.y-a.y);
+    for(let i=0;i<visible.length;i++) {
+      const gauge=visible[i];
+      for(let j=0;j<i;j++){
+        const other=visible[j];
+        const label=other.active && !nodes.nameplate.hidden && !touch;
+        if(Math.abs(gauge.x-other.x)>gauge.halfWidth+(label?38:other.halfWidth)+1)continue;
+        const top=other.y-(label?37:other.active?11:9);
+        if(gauge.y>top && gauge.y<other.y+9) gauge.y=top;
+      }
+      gauge.root.style.transform='translate3d('+gauge.x+'px,'+gauge.y+'px,0) translate(-50%,-100%)';
+    }
+  }
   const kind = $('#restart b'), instructions = $('#restart span');
   function init(m) {
     [left,right].forEach((el,i)=>{
@@ -44,18 +96,29 @@
       el.style.setProperty('--team',m.kits[i].primary);
     });
     shirt.style.background=m.kits[0].primary;
+    playerBars=m.players.map(()=>{
+      const root=document.createElement('div');
+      root.className='gauge';
+      root.innerHTML='<div class="meter"><i></i></div><div class="meter sprint"><i></i></div>';
+      return {root,energy:root.firstChild.firstChild,reserve:root.lastChild.firstChild};
+    });
+    gauges.replaceChildren(...playerBars.map(entry=>entry.root));
     $('#hud').classList.toggle('mobile',touch);
   }
   function draw(m,renderer,camera,controls) {
+    const map=controls.map, key=id=>map.key(id);
+    const pass=key('cross'), shoot=key(map.shoot), cross=key(map.lob), through=key('triangle');
+    const keeper=m.keeper;
     text(cam,views[camera]);
     text(nodes.goals,m.score.join(' – '));
     text(nodes.clock,`${pad(m.clock/60)}:${pad(m.clock%60)}${m.added?' +'+m.added:''}`);
     const p=m.players[m.selected], r=m.restart;
+    if(touch) text($('#touchKeys [data-key="l2"]'),m.players[m.ball.owner]?.team===1?'Jostle':'Shield');
     text(shirt,String(p.number));
-    text(name,p.name);
-    energy.style.transform=`scaleX(${p.stamina})`;
+    text(name,(keeper.locked && !r?'GK · ':m.playerLock?'🔒 ':'')+p.name);
     const pt=renderer.screen(p.x,2.78,p.z);
     nodes.nameplate.hidden=!pt || camera==='close' || camera==='end';
+    fitness(m,renderer);
     if (!nodes.nameplate.hidden) {
       text(nodes.nameplate,p.name.split(' ').at(-1));
       nodes.nameplate.style.left=`${pt[0]}px`;
@@ -73,16 +136,27 @@
       text(kind,`${kinds[r.kind]} · ${m.teams[r.team].code}${timer}`);
       const aim = `Height ${Math.round(controls.lift*100)}%`;
       const tip = r.kind==='drop'?'Ball in play on contact with the ground':
-        !own?r.kind==='penalty'?'Hold left or right to dive':'Opponent to restart':
-        r.kind==='kickoff'?touch?'Tap Pass to start':'Press J to pass':
-        (touch?'Stick to aim':'← → Aim   ↑ ↓ Height')+'  ·  '+aim+'  ·  '+
-          (r.kind==='penalty'?(touch?'Shoot':'K Shoot'):r.kind==='throw'?(touch?'Pass':'J Throw'):
-          r.kind==='corner'?(touch?'Long':'I Cross'):(touch?'Pass or shoot':'J Pass   K Shoot'));
+        !own?r.kind==='penalty'?(touch?'Steer to dive':key('rLeft')+' / '+key('rRight')+' Dive'):'Opponent to restart':
+        r.kind==='kickoff'?touch?'Tap Pass to start':'Press '+pass+' to pass':
+        (touch?'Stick to aim':key('left')+' '+key('right')+' Aim   '+key('up')+' '+key('down')+' Height')+'  ·  '+aim+'  ·  '+
+          (r.kind==='penalty'?(touch?'Shoot':shoot+' Shoot'):r.kind==='throw'?(touch?'Pass':pass+' Throw'):
+          r.kind==='corner'?(touch?'Long':cross+' Cross'):r.kind==='goalKick'?(touch?'Long':cross+' Long pass'):
+          (touch?'Pass or shoot':pass+' Pass   '+shoot+' Shoot'));
       text(instructions,tip);
     } else if (!touch) {
       const owner=m.players[m.ball.owner];
-      text(nodes.hint,owner?.team===1?'Q  Switch     Space  Tackle     X  Slide':
-        owner && owner.id!==p.id?'H  Call for ball     Q  Switch':'J  Pass     L  Through     K  Shoot     E  Stepover');
+      text(nodes.hint,keeper.mode==='ball' && owner?.held?
+        pass+'  Throw     '+cross+'  Punt     '+through+'  Drop':
+        keeper.locked?key('l1')+'  Auto     '+key('rLeft')+' '+key('rRight')+'  Dive     '+key('l3')+'  Exit GK':
+        keeper.mode==='move'?'Manual keeper · '+key('r3')+' + move':
+        keeper.mode==='rush'?'Keeper rushing · Release '+through+' to recover':
+        p.duelPose==='stumble'?'Off balance':
+        p.duelPose==='jostle'?shoot+'  Tackle     '+key('l2')+'  Keep jostling':
+        p.duelPose==='brace'?key('l2')+'  Shield     '+pass+'  Pass':
+        p.exhausted?(p.sprintEnergy>0?'Sprint recovering':'Release '+key('r2')+' to recover sprint'):
+        owner?.team===1?key('l2')+'  Jostle     '+shoot+'  Tackle     '+cross+'  Slide':
+        owner && owner.id!==p.id?pass+'  Call for ball     '+key('lock')+'  Player lock':
+        pass+'  Pass     '+through+'  Through     '+shoot+'  Shoot     '+key('r2')+'  Sprint');
     }
     radar(m);
   }
