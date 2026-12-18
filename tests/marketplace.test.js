@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {Writable} = require('node:stream');
 const {once} = require('node:events');
-const {createApp, byteRange} = require('../server');
+const {createApp, byteRange, createServer} = require('../server');
 const {loadCatalog} = require('../server/catalog');
 
 // Exercise the HTTP handler without needing to reserve a TCP port.
@@ -71,6 +71,22 @@ test('game links have canonical URLs and internal files are private', async () =
   assert.equal((await request(app, '/', {method: 'POST'})).status, 405);
 });
 
+test('the server routes HEAD and GET to the same Floodlight listing with byte-accurate lengths', async () => {
+  const server = createServer();
+  const handle = (req, res) => server.emit('request', req, res);
+  for (const [route, status] of [['/games/floodlight-27/', 200], ['/unknown/', 404]]) {
+    const get = await request(handle, route);
+    const head = await request(handle, route, {method: 'HEAD'});
+    assert.equal(get.status, status);
+    assert.equal(head.status, status);
+    assert.equal(head.body.length, 0);
+    assert.deepEqual(head.headers, get.headers);
+    assert.equal(head.headers['Content-Length'], get.body.length);
+    assert.equal(head.headers['Content-Type'], 'text/html; charset=utf-8');
+    assert.equal(head.headers['X-Content-Type-Options'], 'nosniff');
+  }
+});
+
 test('the trailer supports metadata checks, byte ranges, seeking and invalid offsets', async () => {
   const url = base + 'media/trailer.webm';
   const head = await request(app, url, {method: 'HEAD'});
@@ -89,10 +105,27 @@ test('the trailer supports metadata checks, byte ranges, seeking and invalid off
   assert.deepEqual(byteRange('bytes=4-75', 10), {start: 4, end: 9});
 });
 
+test('unsatisfiable and unsupported ranges return the file size without streaming a body', async () => {
+  const url = '/games/floodlight-27/media/trailer.webm';
+  const head = await request(app, url, {method: 'HEAD', headers: {range: 'bytes=0-1'}});
+  const size = head.headers['Content-Length'];
+  assert.equal(head.status, 200);
+  assert.ok(size > 2);
+  for (const range of ['bytes=-', 'items=1-3', 'bytes=0-1,4-5', 'bytes=-0', 'bytes=8-3']) {
+    const response = await request(app, url, {headers: {range}});
+    assert.equal(response.status, 416, range);
+    assert.equal(response.headers['Content-Range'], 'bytes */' + size);
+    assert.equal(response.body.length, 0);
+  }
+  assert.equal(byteRange('bytes=0-', 0), null);
+  assert.deepEqual(byteRange('bytes=-25', 10), {start: 0, end: 9});
+});
+
 test('new games are discovered without a route change and stay isolated', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'playdeck-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
   fs.mkdirSync(path.join(root, 'public'));
+  fs.writeFileSync(path.join(root, 'public', 'level.dat'), Buffer.from([0, 255]));
   const games = path.join(root, 'games');
   fs.mkdirSync(games);
   assert.equal((await request(createApp(root), '/')).status, 200);
@@ -109,6 +142,9 @@ test('new games are discovered without a route change and stay isolated', async 
     }));
   }
   const catalog = createApp(root);
+  const binary = await request(catalog, '/assets/level.dat');
+  assert.equal(binary.headers['Content-Type'], 'application/octet-stream');
+  assert.deepEqual([...binary.body], [0, 255]);
   const html = (await request(catalog, '/')).body.toString();
   assert.match(html, /first &lt;demo&gt;/);
   assert.match(html, /A &amp; B/);
@@ -120,5 +156,6 @@ test('new games are discovered without a route change and stay isolated', async 
     assert.equal(res.body.toString(), id);
   }
   fs.unlinkSync(path.join(games, 'first/media/card.jpg'));
+  assert.equal((await request(catalog, '/games/first/media/card.jpg')).status, 404);
   assert.throws(() => loadCatalog(root), /first.*missing media\/card.jpg/);
 });

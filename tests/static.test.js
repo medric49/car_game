@@ -70,7 +70,26 @@ test('a rebuild removes stale files and excludes private and development files',
 test('site base defaults to the project path and rejects ambiguous or external URLs', () => {
   assert.equal(normalizeBase(), '/car_game/');
   assert.equal(normalizeBase('/preview'), '/preview/');
-  for (const base of ['//example.org/', '/../', '/a/./b/', '/a?b/', '/a#b/']) {
+  for (const base of ['', null, 42, '//example.org/', '/../', '/a/./b/', '/a?b/', '/a#b/']) {
     assert.throws(() => normalizeBase(base), /SITE_BASE/);
   }
+});
+
+test('a failed copy removes staging files and preserves the previous export', t => {
+  const root = project(t);
+  const dist = build({root});
+  const index = path.join(dist, 'index.html');
+  const original = fs.readFileSync(index, 'utf8');
+  t.mock.method(fs, 'copyFileSync', () => { throw new Error('Disk full'); });
+  assert.throws(() => build({root, base: '/preview/'}), /Disk full/);
+  assert.equal(fs.readFileSync(index, 'utf8'), original);
+  assert.deepEqual(fs.readdirSync(root).filter(file => file.startsWith('.dist-')), []);
+});
+
+test('a non-directory at the export path is never overwritten', t => {
+  const root = project(t);
+  const file = path.join(root, 'dist');
+  fs.writeFileSync(file, 'Keep me');
+  assert.throws(() => build({root}), /Expected dist to be a directory/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Keep me');
 });
