@@ -118,4 +118,6 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 - `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
 - `game.json` and `media/` supply Playdeck's listing, artwork and captures. The silent trailer is a montage of rendered match sequences.
 
-Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. The shared browser suite runs `tests/browser.cjs` for the selection and in-match flows.
+Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. [Session tests](tests/session.test.js) run the menus, controls, HUD and match loop with a manual clock, including kick-off at four display refresh rates, goals, half-time and rematches. [Renderer tests](tests/renderer.test.js) check camera projections and draw calls. [Audio tests](tests/audio.test.js) check crowd and event scheduling without speakers.
+
+See [local verification](../../README.md#local-verification) for coverage and browser commands. The shared Chromium suite runs [the football checks](tests/browser.cjs) against the Node server or the exported site.

@@ -12,7 +12,8 @@ From the repository root with Node 20 or newer, run `npm test`. There are no run
 | [vehicles.test.js](../tests/vehicles.test.js) | Geometry, silhouettes, tyre contact, lamps, rotating wheel ranges and fixed calipers |
 | [sim.test.js](../tests/sim.test.js) | Performance, handling, collision resolution, recovery, progress, AI, timing, wheel travel, braking and solo laps with all 160 car and circuit combinations |
 | [audio.test.js](../tests/audio.test.js) | All six arrangements with simulated Web Audio time, effects and volume changes |
-| [game.test.js](../tests/game.test.js) | Screen and race handlers with a controlled frame clock, including launches at seven frame rates, a mid-countdown pause, restart, a full race, five-lap solo trial, records and replay |
+| [game.test.js](../tests/game.test.js) | Screen and race handlers with a controlled frame clock, launches at seven frame rates, keyboard, touch and gamepad input, audio settings, pause, restart, full race, solo trial, records, graphics loss and replay |
+| [renderer.test.js](../tests/renderer.test.js) | WebGL calls for the garage, previews and race cameras, wheel animation, reflections, resource cleanup and graphics startup errors |
 
 The full-grid simulation test runs all 11 AI drivers on every course against a stationary player. The session suite uses a minimal in-memory document and renderer. These tests are deterministic and do not need a graphics card.
 
