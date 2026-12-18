@@ -112,3 +112,103 @@ test('the live close camera frames both players from boots to shoulders during a
     }
   }
 });
+
+test('a temporary keeper command frames both ends on a landscape screen',()=>{
+  for(const mode of ['rush','move']) for(const [w,h] of [[1280,720],[844,390]]){
+    const m=fixture(null,40,27);
+    m.keeper={player:{x:-45,z:-3},mode};
+    const view=FL.projection(FL.cameraFor(m,{camera:'close'},w/h),w,h);
+    for(const point of [m.ball,m.keeper.player]){
+      const [x,y]=view.screen(point.x,1,point.z);
+      assert.ok(x>0 && x<w && y>0 && y<h);
+    }
+  }
+});
+
+// Record what would cross the WebGL boundary. Shader execution stays in Chromium.
+function graphics(){
+  const draws=[],deleted=[],noop=()=>{};
+  const gl={
+    STATIC_DRAW:1,DYNAMIC_DRAW:2,TRIANGLES:3,
+    createProgram:()=>({}),createShader:()=>({}),createVertexArray:()=>({}),createBuffer:()=>({}),
+    shaderSource:noop,compileShader:noop,attachShader:noop,deleteShader:noop,linkProgram:noop,
+    getShaderParameter:()=>true,getProgramParameter:()=>true,getUniformLocation:(_,key)=>key,
+    enableVertexAttribArray:noop,vertexAttribPointer:noop,enable:noop,depthFunc:noop,blendFunc:noop,
+    viewport:noop,clearColor:noop,clear:noop,useProgram:noop,bindBuffer:noop,
+    uniform3fv:noop,uniformMatrix3fv:noop,uniform2fv:noop,uniform1f:noop,
+    uniform1i(key,value){this[key]=value;},
+    bindVertexArray(vao){this.vao=vao;},
+    bufferData(target,data,usage){
+      assert.equal(data.length%30,0);
+      if(usage===this.DYNAMIC_DRAW) assert.ok(data.every(Number.isFinite));
+      this.vao.count=data.length/10;
+    },
+    drawArrays(mode,first,count){
+      assert.equal(mode,this.TRIANGLES);
+      assert.ok(first>=0 && count>0 && first+count<=this.vao.count);
+      draws.push({first,count,shadow:this.shadow});
+    },
+    deleteVertexArray:obj=>deleted.push(obj),deleteBuffer:obj=>deleted.push(obj),deleteProgram:obj=>deleted.push(obj)
+  };
+  return {gl,draws,deleted};
+}
+test('the renderer reports missing graphics support and shader failures at startup',()=>{
+  assert.throws(()=>new FL.Renderer({getContext:()=>null}),/WebGL 2/);
+  const {gl}=graphics(), canvas={getContext:()=>gl};
+  gl.getProgramParameter=()=>false;
+  gl.getProgramInfoLog=()=>'link failed';
+  assert.throws(()=>new FL.Renderer(canvas),/link failed/);
+  gl.getShaderParameter=()=>false;
+  gl.getShaderInfoLog=()=>'compile failed';
+  assert.throws(()=>new FL.Renderer(canvas),/compile failed/);
+});
+
+test('a frame draws the pitch, shadows, markers, players and nets in depth order',()=>{
+  for(const file of ['teams','rules','ai','match','models']) require('../play/'+file+'.js');
+  const {gl,draws,deleted}=graphics();
+  const canvas={clientWidth:1280,clientHeight:720,getContext:kind=>kind==='webgl2'?gl:null};
+  const renderer=new FL.Renderer(canvas);
+  const m=new FL.Match({home:FL.teams[0],away:FL.teams[1]});
+  const {netStart,count}=renderer.arena;
+  assert.equal(renderer.screen(0,0,0),null);
+  renderer.draw({kits:m.kits,time:0},{camera:'menu'});
+  assert.deepEqual(draws.pop(),{first:0,count,shadow:0});
+  m.rules.restart('free',0,30,2);
+  const aim={camera:'close',aimX:1,aimZ:0,power:.5};
+  renderer.draw(m,aim);
+  const [pitch,shadow,markers,players,net]=draws;
+  assert.equal(pitch.count,netStart);
+  assert.deepEqual(net,{first:netStart,count:count-netStart,shadow:0});
+  assert.deepEqual(shadow,{...players,shadow:1});
+  assert.equal(markers.first,players.count);
+  assert.equal(players.shadow,0);
+  const [x,y]=renderer.screen(m.ball.x,m.ball.y,m.ball.z);
+  assert.ok(x>0 && x<canvas.clientWidth && y>0 && y<canvas.clientHeight);
+  draws.length=0;
+  renderer.draw(m,{...aim,clean:true});
+  const [,,cleanMarkers]=draws;
+  assert.ok(cleanMarkers.count<markers.count,'clean view omits aim markers');
+  m.rules.restart('corner',0,52.5,34);
+  renderer.draw(m,{...aim,aimX:0,aimZ:-1});
+  m.step({action:'long',aimX:0,aimZ:-1,power:.6});
+  renderer.draw(m,aim);
+  m.step();
+  renderer.draw(m,aim);
+  assert.equal(m.phase,'play');
+  assert.ok(Math.abs(Math.hypot(renderer.basis.x,renderer.basis.z)-1)<1e-9);
+  renderer.dispose();
+  assert.equal(new Set(deleted).size,5);
+});
+
+test('a box rotates around its centre while keeping its height and six faces',()=>{
+  const mesh=new FL.Mesh();
+  mesh.box([2,5,7],[2,4,6],'#ffffff',0,Math.PI/2);
+  assert.equal(mesh.count,6*2*3);
+  const corners=new Set();
+  for(let i=0;i<mesh.count*10;i+=10){
+    const [x,y,z]=mesh.data.subarray(i,i+3);
+    assert.deepEqual([Math.abs(x-2),Math.abs(y-5),Math.abs(z-7)],[3,2,1]);
+    corners.add([x,y,z].join(','));
+  }
+  assert.equal(corners.size,8);
+});

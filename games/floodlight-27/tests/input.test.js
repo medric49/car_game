@@ -61,3 +61,31 @@ test('defending a penalty respects which goal is in use',()=>{
     assert.equal(input.sample(m).z,dir);
   }
 });
+
+test('cancelling a held or just-released kick discards it before the next tick',()=>{
+  for(const released of [false,true]){
+    const input=new Controls();
+    input.press('Semicolon',pitch);
+    if(released) input.release('Semicolon',pitch);
+    input.press('Period',pitch);
+    const command=input.sample(pitch);
+    assert.ok(command.cancel && !command.charging);
+    assert.equal(command.action,null);
+    input.release('Period',pitch);
+    input.release('Semicolon',pitch);
+    assert.equal(input.sample(pitch).action,null);
+  }
+});
+
+test('the defender switch fires once and a simultaneous cancel takes priority',()=>{
+  const defending={...pitch,time:1,players:[{team:1}],ball:{owner:0}};
+  const input=new Controls();
+  input.press('KeyI',defending);
+  assert.equal(input.sample(defending).action,'switch');
+  input.release('KeyI',defending);
+  assert.equal(input.sample(defending).action,null);
+  for(const key of ['KeyI','Comma','Slash','KeyP']) input.press(key,defending);
+  const cancelled=input.sample(defending);
+  assert.equal(cancelled.cancel,true);
+  assert.equal(cancelled.action,null);
+});
