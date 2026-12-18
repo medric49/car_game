@@ -62,6 +62,27 @@ test('front tackles still win a visible ball and a late rear slide can be penali
   assert.equal(m.restart.kind,'free');
 });
 
+test('a missed slide commits the defender to a decelerating run before steering returns',()=>{
+  for (const angle of [0,Math.PI/2]) {
+    const {m,defender,carrier}=drill(angle);
+    const x=Math.cos(angle), z=Math.sin(angle);
+    Object.assign(defender,{x:-6*x,z:-6*z});
+    m.step({action:'slide'});
+    const reverse={x:-x,z:-z,sprint:true};
+    const forwardSpeed=()=>defender.vx*x+defender.vz*z;
+    run(m,10,reverse);
+    const peak=forwardSpeed();
+    run(m,25,reverse);
+    assert.equal(defender.action,'slide');
+    assert.ok(peak>forwardSpeed() && forwardSpeed()>0);
+    assert.ok(!defender.sprinting);
+    assert.equal(m.ball.owner,carrier.id);
+    run(m,20,reverse);
+    assert.ok(forwardSpeed()<0 && defender.sprinting);
+    assert.ok(defender.cooldown>0,'steering returns before the next challenge is allowed');
+  }
+});
+
 test('a tackle must reach the ball itself and cannot challenge a goalkeeper holding it',()=>{
   const {m,carrier,defender}=drill();
   Object.assign(defender,{x:0,z:1.74});
@@ -138,6 +159,22 @@ test('sustained side pressure develops gradually, slows the runner and forces a 
     assert.ok(m.ball.vx*cpu.x>0 && m.ball.y>.11);
     assert.equal(m.stats[1].passes,0);
   }
+});
+
+test('a heavy touch cancels a buffered pass before the carrier can recover',()=>{
+  const {m,carrier:rival,defender:owner,cpu}=drill();
+  m.control(owner);
+  m.carry(owner);
+  Object.assign(cpu,press);
+  Object.assign(owner,{cooldown:.2,balance:.03});
+  m.step({action:'short'});
+  assert.equal(m.queued.id,owner.id);
+  run(m,3);
+  assert.equal(rival.duelPose,'jostle');
+  assert.equal(owner.duelPose,'stumble');
+  assert.equal(m.ball.owner,null);
+  assert.equal(m.queued,null);
+  assert.equal(m.stats[0].passes,1,'only the kick-off pass counted');
 });
 
 test('jostling with remapped L2 creates a tackle window, then L2 shields possession',()=>{
