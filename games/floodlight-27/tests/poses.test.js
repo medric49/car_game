@@ -86,6 +86,38 @@ test('the keeper holds a smothered ball through recovery and makes contact on di
   }
 });
 
+test('a set piece plants the standing foot and swings through into the live kick',()=>{
+  const ball={x:.76,y:.11,z:0};
+  const m={...scene,phase:'restart',restart:{kind:'free',taker:player.id},ball};
+  let distance=Infinity;
+  for(const swing of [0,.25,.5,.75,1]){
+    const {boots}=pose({anim:0,windup:1,swing},m);
+    const support=boots.filter(v=>v[2]<0), strike=boots.filter(v=>v[2]>0);
+    assert.ok(Math.min(...support.map(v=>v[1]))<.03);
+    if(!swing) assert.ok(strike.every(([x,y])=>x<-.5 && y>.25));
+    const next=nearest(strike,ball);
+    assert.ok(next<distance);
+    distance=next;
+  }
+  assert.ok(distance>.075 && distance<.14);
+  assert.deepEqual(pose({anim:0,windup:1,swing:1},m).points,
+    pose({action:'kick',anim:1},{...scene,ball}).points);
+});
+
+test('both hands follow the throw-in ball from chest height to behind the head',()=>{
+  for(const angle of [-1.2,1.7]) for(const [forward,y] of [[.38,1.22],[.36,1.6],[.31,1.84],[0,1.96],[-.28,1.96]]){
+    const c=Math.cos(angle), s=Math.sin(angle);
+    const ball={x:forward*c,y,z:forward*s};
+    const m={...scene,phase:'restart',restart:{kind:'throw',taker:player.id},ball};
+    const {points}=pose({angle,anim:0,windup:forward>0 ? .01 : 1},m);
+    for(const side of [1,-1]){
+      const surface=points.filter(([x,,z])=>side*(z*c-x*s)>.07);
+      const distance=nearest(surface,ball);
+      assert.ok(distance>.08 && distance<.13);
+    }
+  }
+});
+
 test('a running carrier meets the ball with the leading boot on either stride',()=>{
   const ball={owner:player.id,x:.57,y:.11,z:0};
   for(const side of [-1,1]){
