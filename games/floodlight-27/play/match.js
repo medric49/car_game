@@ -7,6 +7,9 @@
   // Sprint reserves use real seconds. Endurance uses the fraction of a match
   // played, so the same work rate costs the same in a 3- or 10-minute game.
   const resumeEnergy=.32, recoveryDelay=.38, slowdown=.72;
+  // A full reserve adds three seconds of work, or one extra stamina point
+  // at 75 endurance in a five-minute match.
+  const reserveCost=3;
 
   function reset(p) {
     p.stamina=p.sprintEnergy=1;
@@ -37,6 +40,8 @@
     // Endurance is a fixed skill. The two live meters are fractions left in
     // this match. At 75 endurance a fresh sprint lasts about six seconds.
     const endurance=F.ability(p,'stamina');
+    const energyBefore=p.sprintEnergy;
+    let sprintTime=0;
     const wantsSprint=input.sprint && effort>.4 && !p.shield && !p.strafe && !p.held;
     if (!wantsSprint) {
       rest(p,dt,effort);
@@ -53,6 +58,7 @@
       p.sprinting=true;
       p.sprintDelay=recoveryDelay;
       const duration=(4.2+1.8*p.stamina)*(.85+.2*endurance);
+      sprintTime=Math.min(dt,p.sprintEnergy*duration);
       p.sprintEnergy=Math.max(0,p.sprintEnergy-dt/duration);
       if (p.sprintEnergy===0) {
         p.exhausted=true;
@@ -61,8 +67,12 @@
         p.boostUntil=0;
       }
     }
-    const load=p.sprinting ? 1.44 : effort*(p.controlled ? .69 : .24);
-    p.stamina=Math.max(0,p.stamina-load*(1.45-.6*endurance)*dt/(60*m.minutes));
+    // Charge only energy actually spent, including bursts and the last
+    // partial step. Recharging the reserve never refunds match stamina.
+    const spent=Math.max(0,energyBefore-p.sprintEnergy);
+    const movement=effort*(p.controlled ? .69 : .24)*(dt-sprintTime);
+    const work=movement+1.44*sprintTime+reserveCost*spent;
+    p.stamina=Math.max(0,p.stamina-work*(1.45-.6*endurance)/(60*m.minutes));
     return p.sprinting ? 1 : p.sprintFade;
   }
 

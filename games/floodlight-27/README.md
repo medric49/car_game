@@ -46,7 +46,9 @@ These choices adjust your 4-3-3 as play develops. You can still call a specific 
 
 ## Sprinting and physical challenges
 
-Every player has two bars overhead. **Green** tracks stamina for the match. **Blue** tracks the current sprint reserve. Check the bottom left panel or pause and open **Squad** for percentages. A fresh player can sprint for about six seconds before slowing to a jog. Release R2 or stop moving to recover. An exhausted player needs roughly a third of the blue bar before sprinting again. Recovery is faster at rest. Half-time restores the sprint reserve and some stamina. Substitutes start fresh.
+Every player has two bars overhead. **Green** tracks stamina for the match. **Blue** tracks the current sprint reserve. Check the bottom left panel or pause and open **Squad** for percentages.
+
+Spending blue energy also drains a little green stamina, including during speed bursts. Repeated sprints leave a player more tired even after the blue bar refills. A fresh player can sprint for about six seconds before slowing to a jog. Release R2 or stop moving to recharge the blue bar. Recovery is faster at rest. An exhausted player needs roughly a third of the blue bar before sprinting again. Half-time restores the sprint reserve and some stamina. Substitutes start fresh.
 
 Hold **L2** (Slash on WASD, C on Arrows) to jockey. Run shoulder to shoulder with a ball carrier to jostle them, then time a standing tackle as they lose balance. Sustained contact can force a heavy touch that either player can chase. Trying to reach through the carrier from behind risks a foul. On the ball, hold the same key to shield against pressure. On touchscreens, hold **Shield** or **Jostle**. Use the **Close** camera for a better view of shoulder contact and footwork.
 

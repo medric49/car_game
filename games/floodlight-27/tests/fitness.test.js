@@ -128,12 +128,41 @@ test('endurance scales with match length while the reserve drains in real second
     a.attributes.stamina=b.attributes.stamina=75;
     run(m,a,minutes*30*60,{x:1});
     run(m,b,180);
+    // Three seconds of sprinting costs 1.44 points of running effort plus
+    // about half a point for the half-bar spent, scaled to a five-minute game.
+    const sprintCost=(1-b.stamina)*100*minutes/5;
+    assert.ok(sprintCost>1.9 && sprintCost<2);
     return [a.stamina,b.sprintEnergy];
   });
   for(const [stamina,energy] of samples) {
     assert.ok(Math.abs(stamina-.88)<1e-9);
     assert.ok(Math.abs(energy-.5)<.01);
   }
+});
+
+test('a burst adds the cost of its extra reserve once, even if boost stays pressed',()=>{
+  const m=match(),runner=m.players[9];
+  runner.attributes.stamina=75;
+  const ordinary={...runner};
+  m.ball.owner=runner.id;
+  run(m,ordinary,30);
+  run(m,runner,30,{...sprint,boost:true});
+  const extraEnergy=ordinary.sprintEnergy-runner.sprintEnergy;
+  assert.ok(extraEnergy>=.13 && extraEnergy<.14);
+  // The existing burst costs 1.4 points, plus one point per full bar spent.
+  const extraCost=(ordinary.stamina-runner.stamina)*100;
+  assert.ok(Math.abs(extraCost-1.4-extraEnergy)<1e-9);
+});
+
+test('sprinting on the last of the match stamina cannot take either bar below zero',()=>{
+  const m=match(3),p=m.players[9];
+  p.stamina=.00001;
+  run(m,p,360);
+  assert.equal(p.stamina,0);
+  assert.equal(p.sprintEnergy,0);
+  run(m,p,300,{});
+  assert.equal(p.stamina,0);
+  assert.ok(p.sprintEnergy>0 && p.sprintEnergy<=1);
 });
 
 test('low endurance limits repeat sprints even with a full reserve',()=>{
