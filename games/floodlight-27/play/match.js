@@ -1058,7 +1058,10 @@
       for (const p of this.players) {
         if (p.red) continue;
         const manual = p.id === selected && p.role !== 'GK';
-        let cmd = manual ? input : this.ai.input(p);
+        // Hold the defensive line through takeoff and landing. Otherwise
+        // the regular marking plan pulls the wall apart in mid-air.
+        const blocking=p.wallAt!=null && this.time<p.wallAt+.21 && b.owner===null;
+        let cmd = manual ? input : blocking ? {x:0,z:0} : this.ai.input(p);
         if (manual && b.owner===null && cmd.disguise) {
           // Retain the requested exit before the receiver assist steers onto the pass.
           cmd={...cmd, receiveX:cmd.x || 0, receiveZ:cmd.z || 0};

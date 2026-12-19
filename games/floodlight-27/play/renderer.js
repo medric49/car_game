@@ -499,11 +499,11 @@
       let high=live ? 5.25+narrow : close ? (penalty?2.25:deadBall?3.05:7.7) : 17;
       const ahead=live ? 3.35 : close && deadBall ? 3.8 : 6;
       let offset=live ? 2.35-1.7*narrow : close&&deadBall?2.4-1.1*narrow:0;
-      if(close && r?.kind==='goalKick')offset=dir*Math.sign(z)*2.7;
+      if(close && r?.kind==='goalKick')offset=-dir*Math.sign(z)*3.2;
       if(close && r?.kind==='corner') {
         // Look over the advertising boards at the taker's feet.
         high=9.3;
-        offset=-dir*Math.sign(z)*3.3;
+        offset=-dir*Math.sign(z)*5.1;
       }
       eye=[x-dx*behind-dz*offset,high+h*.5,z-dz*behind+dx*offset];
       target=[x+dx*ahead,h+.21,z+dz*ahead];

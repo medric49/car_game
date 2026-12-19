@@ -196,3 +196,20 @@ test('every set-piece approach meets the mark on release in both directions',()=
     else assert.equal(p.swing,1);
   }
 });
+
+test('a wall holds together through a deflected shot and breaks after landing',()=>{
+  for(const half of [1,2]) {
+    const m=game(half), d=m.dir(0);
+    const r=m.rules.restart('free',0,28*d,6);
+    const line=r.wall.map(id=>({...m.players[id]}));
+    const moved=p=>Math.hypot(m.players[p.id].x-p.x,m.players[p.id].z-p.z);
+    m.step({action:'shoot',aimX:24.5*d,aimZ:-6,power:.72,lift:.69});
+    for(let tick=0;tick<30;tick++) {
+      m.step();
+      assert.ok(line.every(p=>moved(p)<.2));
+    }
+    assert.ok(r.wall.includes(m.ball.last));
+    for(let tick=0;tick<16;tick++) m.step();
+    assert.ok(line.some(p=>moved(p)>.45));
+  }
+});

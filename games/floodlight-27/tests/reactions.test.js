@@ -155,3 +155,17 @@ test('chasers brake over a few steps and stop playing obsolete actions at the wh
     if(kind==='goalKick') assert.equal(p.reaction,'dejected');
   }
 });
+
+test('the scorer bends a celebration run around a nearby defender on either side',()=>{
+  for(const side of [-1,1]) {
+    const v=view('goal',{x:48,z:2},{x:48+.15*side,z:4,team:1});
+    v.scorer=v.scoringTeam=0;
+    const [runner,defender]=v.players;
+    for(let i=1;i<=120;i++) {
+      advance(v,i/60);
+      assert.ok(Math.hypot(runner.x-defender.x,runner.z-defender.z)>.9);
+      if(i===56) assert.ok((runner.x-48)*side< -1);
+    }
+    assert.ok(runner.z>defender.z+3);
+  }
+});

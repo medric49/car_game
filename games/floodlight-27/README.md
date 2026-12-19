@@ -120,7 +120,9 @@ Press R1 for a pickup where handling is allowed. With the ball in hand, X throws
 
 ### Restarts and substitutions
 
-The camera moves closer for set pieces. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive.
+The camera stays on the play as it ends. You can see the tackle connect, a loose ball roll over the line or a shot stretch the net. A short caption gives the decision and any card. When the referee allows advantage, you keep playing. After a goal, select **Continue** to return to the centre circle. You can pause and resume during the action.
+
+Wait for the restart prompt. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. Releasing the button commits the taker to the approach. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive. You can change sides until the taker strikes the ball. On touchscreens, steer with the stick.
 
 The team picks an available outfield specialist for corners, penalties and direct free kicks within 35 metres of goal. Crossing and curve help on corners, free kick skill and curve matter on direct strikes, and penalties and composure matter from the spot. Fatigue also affects the choice. A substitution can change the taker.
 
@@ -138,7 +140,8 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 - `play/ratings.js` defines the positions and skill groups. Each player's `primaryPosition` and `position` identify their natural role. The `ratings` object holds the group averages and `attributes` holds the skills. The match tracks `assignedPosition` and `role` separately. Profile generation uses a separate random sequence from match decisions.
 - `play/match.js`, `play/ai.js`, `play/keeper.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
 - `play/support.js` coordinates off-ball movement. It scores passing lanes and space at the receiving end, accounting for the spots other runners have chosen. A preference taken from the match seed breaks close decisions without consuming the random numbers for kicks and tackles. The design draws on the attacking movement goals in [EA's FC 26 gameplay notes](https://www.ea.com/games/ea-sports-fc/fc-26/news/pitch-notes-fc26-gameplay-deep-dive). Floodlight uses its own movement rules and weights.
-- `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2.
+- `play/transitions.js` captures the last live positions before the referee places the ball or removes a player. `play/reactions.js` animates the players and `play/aftermath.js` advances the ball and net on these copies. During this sequence the match clock, restart countdown and live ball stay fixed. The same presentation clock runs the set-piece approach before play resumes.
+- `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2. The free-kick wall times its jump to the predicted flight across the wall. Both keepers use the same dive movement and reach on penalties.
 - `play/menus.js` renders the controls editor. `play/keymap.js` maps physical keyboard codes to virtual buttons and stores custom layouts and the active scheme in `floodlight.controls.v1`. `play/input.js` resolves context, holds, combinations and camera-relative aim. `play/gestures.js` interprets right-stick sequences in the player's local frame.
 - `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
 - `game.json` and `media/` supply Playdeck's listing, artwork and captures. The silent trailer is a montage of rendered match sequences.
@@ -148,5 +151,7 @@ Run `node --test games/floodlight-27/tests/*.test.js` from the repository root f
 [Roster tests](tests/ratings.test.js) check every player. [Pitch drills](tests/attribute-play.test.js) compare sprint distances across teams and use the same seeds to measure how a single skill changes shooting and tackling outcomes. The AI and goalkeeper suites check decisions and saves at equal overall ratings.
 
 [Support tests](tests/support.test.js) cover passing angles, signals, runs, manual instructions and replay consistency. Run `node games/floodlight-27/tests/support-drill.cjs` to compare all five styles. Pass another checkout's root path as an argument to run the same drill against it. The drill samples 320 situations per style across both halves, with tackles withheld during the carry. It tries directional ground passes of 3–19 metres using normal match physics and counts clean receptions with at least 1.8 metres of space. The results measure how many passing options the carrier has in those situations.
+
+[Transition tests](tests/transitions.test.js) follow each restart from the incident to the next delivery, including disallowed direct goals, red cards and recalled advantage. [Ball and net tests](tests/aftermath.test.js) check impacts and rebounds. [Reaction tests](tests/reactions.test.js) check tackle timing, celebrations and player poses.
 
 See [local verification](../../README.md#local-verification) for coverage and browser commands. The shared Chromium suite runs [the football checks](tests/browser.cjs) against the Node server or the exported site.

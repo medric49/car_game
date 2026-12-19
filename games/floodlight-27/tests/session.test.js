@@ -588,3 +588,55 @@ test('the same kick-off reaches the same 60 Hz tick across display refresh rates
     reference=state;
   }
 });
+
+test('a penalty preserves the challenge through the whistle and accepts a dive during the run-up',()=>{
+  for(const touch of [false,true]) {
+    const {$,start,key,frame,finishSequence,log}=session({touch});
+    const m=start();
+    key('KeyL');
+    frame();
+    finishSequence();
+    const attacker=m.players[20], offender=m.players[3];
+    Object.assign(attacker,{x:-40,z:4,vx:0,angle:Math.PI});
+    Object.assign(offender,{x:-38,z:4,cooldown:0});
+    m.rules.clear();
+    m.control(attacker);
+    m.carry(attacker);
+    m.selected=offender.id;
+    m.manualUntil=m.time+1;
+    m.rng=()=>.1;
+    key('KeyK');
+    frame();
+    const v=log.match;
+    assert.equal(v.scene.kind,'penalty');
+    assert.equal(v.scene.offender,offender.id);
+    assert.equal(v.scene.victim,attacker.id);
+    assert.equal(v.players[offender.id].action,'slide');
+    assert.equal(m.restart.elapsed,0);
+    assert.equal($('#decision').hidden,false);
+    assert.equal($('#decision').dataset.card,'yellow');
+    assert.equal($('#restart').hidden,true);
+    assert.equal($('#camera').disabled,true);
+    const clock=m.clock;
+    frame(120);
+    frame(120);
+    assert.equal(m.clock,clock);
+    assert.equal(m.restart.elapsed,0);
+    finishSequence();
+    assert.equal($('#restart').hidden,false);
+    assert.equal($('#camera').disabled,false);
+    for(let i=0;i<75 && !log.match.delivery;i++) frame();
+    assert.equal(log.match.delivery,true);
+    assert.ok($('#hud').classList.has('saving'));
+    assert.equal(m.penalty.saveSide,0);
+    if(touch) $('#stick').onpointerdown({pointerId:1,clientX:96,clientY:50});
+    else key('ArrowRight');
+    frame();
+    assert.equal(m.penalty.saveSide,-1);
+    finishSequence();
+    frame();
+    const g=m.keeper.player;
+    assert.equal(g.action,'dive');
+    assert.ok(g.z<0);
+  }
+});
