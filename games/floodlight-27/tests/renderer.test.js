@@ -17,9 +17,19 @@ test('static stadium vertices are finite and all goal net panels are drawn last'
   const {data,count,netStart}=FL.stadium();
   assert.equal(count%3,0);
   assert.ok(data.subarray(0,count*10).every(Number.isFinite));
-  assert.equal(count-netStart,2*4*6); // Two goals with four quadrilaterals each.
+  // Four grids per goal, split into quads at the knots so the net can flex.
+  assert.equal(count-netStart,2*(2*14*18+54*18+54*10)*6);
   for(let i=0;i<count;i++){
     if((data[i*10+9]===6)!==(i>=netStart))assert.fail('net at wrong draw index '+i);
+  }
+  for(let i=netStart*10;i<count*10;i+=10){
+    const [x,y,z,u,v,,cols,rows]=data.subarray(i,i+8);
+    assert.ok(Math.abs(u*cols-Math.round(u*cols))<.00001);
+    assert.ok(Math.abs(v*rows-Math.round(v*rows))<.00001);
+    const {line,height,halfWidth,depth,roof}=FL.goalNet;
+    const error=cols===14 ? Math.abs(z)-halfWidth : rows===10 ? y-height :
+      Math.abs(x)-line-depth+(depth-roof)*y/height;
+    assert.ok(Math.abs(error)<.00001);
   }
 });
 
@@ -161,6 +171,23 @@ test('the renderer reports missing graphics support and shader failures at start
   gl.getShaderParameter=()=>false;
   gl.getShaderInfoLog=()=>'compile failed';
   assert.throws(()=>new FL.Renderer(canvas),/compile failed/);
+});
+
+test('a goal drives the net at the contact point and the next match frame clears the effect',()=>{
+  const {gl}=graphics(),uniforms={};
+  gl.uniform3fv=(name,values)=>uniforms[name]=[...values];
+  const renderer=new FL.Renderer({getContext:()=>gl});
+  const ball={x:52.61,y:1.2,z:-1.5,vx:25,vy:0,vz:1};
+  const shot=new FL.Aftermath(ball,1);
+  shot.step(.1);
+  const m={kits:[{primary:'#abcdef'},{primary:'#ffffff'}],time:.1};
+  renderer.draw({...m,net:shot.net});
+  assert.deepEqual(uniforms.netPoint,shot.net.point);
+  assert.deepEqual(uniforms.netAxis,shot.net.axis);
+  assert.deepEqual(uniforms.netMotion,shot.net.motion);
+  renderer.draw(m);
+  assert.deepEqual(uniforms.netMotion,[0,0,0]);
+  renderer.dispose();
 });
 
 test('a frame draws the pitch, shadows, markers, players and nets in depth order',()=>{

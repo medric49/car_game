@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
+  if(typeof module!=='undefined' && module.exports) require('./aftermath.js');
   const tau = Math.PI * 2;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const mix = (a,b,t) => a + (b-a)*t;
@@ -94,6 +95,7 @@
   uniform vec3 eye;
   uniform mat3 basis;
   uniform vec2 aperture;
+  uniform vec3 netPoint,netAxis,netMotion;
   uniform bool shadow;
   out vec3 P,N,C;
   flat out int M;
@@ -102,6 +104,16 @@
     C=color;
     M=int(material+.5);
     P=position;
+    if(M==6 && netMotion.y>0.){
+      // Stay attached to the frame. A short transverse wave travels away
+      // from the pocket under the ball as the surrounding cords take load.
+      vec2 edge=min(N.xy,1.-N.xy)*C.xy;
+      float loose=clamp(min(edge.x,edge.y),0.,1.);
+      float r=length(P-netPoint);
+      float wave=r-8.*netMotion.y;
+      float ripple=.085*netMotion.z*sin(6.*wave)*exp(-3.*wave*wave-.92*r);
+      P+=netAxis*loose*(netMotion.x*exp(-2.2*r*r)+ripple*min(1.,2.*r));
+    }
     if(M==9) {
       P=basis*vec3(position.xy*aperture,-1.);
       gl_Position=vec4(position.xy,1.,1.);
@@ -282,6 +294,26 @@
     }
   }
 
+  // One vertex per knot keeps the procedural cord texture attached as the
+  // net flexes. Build these grids once with the rest of the static stadium.
+  function netPanel(mesh,a,b,c,d,cords){
+    const [cols,rows]=cords;
+    function knot(i,j){
+      const u=i/cols,v=j/rows;
+      const p=a.map((x,k)=>mix(mix(x,b[k],u),mix(d[k],c[k],u),v));
+      return [p,[u,v,0],cords,6];
+    }
+    let row=Array.from({length:cols+1},(_,i)=>knot(i,0));
+    for(let j=1;j<=rows;j++){
+      const next=row.map((_,i)=>knot(i,j));
+      for(let i=0;i<cols;i++){
+        mesh.vertex(...row[i]); mesh.vertex(...row[i+1]); mesh.vertex(...next[i+1]);
+        mesh.vertex(...row[i]); mesh.vertex(...next[i+1]); mesh.vertex(...next[i]);
+      }
+      row=next;
+    }
+  }
+
   function stadium(){
     const mesh=new Mesh();
     // Tile the lawn to keep its near-plane clipping stable in low-angle shots.
@@ -362,19 +394,20 @@
     }
     // Posts, frame, nets. Inner faces are 7.32 m apart and 2.44 m high.
     const nets=[];
+    const {line,depth,roof,height,halfWidth}=F.goalNet;
     for(const side of [-1,1]){
-      const x=side*52.5,back=x+side*2.12,top=x+side*1.43;
-      for(const z of [-3.71,3.71]){
+      const x=side*line,back=x+side*depth,top=x+side*roof;
+      for(const z of [-halfWidth,halfWidth]){
         mesh.cylinder([x,0,z],[x,2.5,z],.054,white,0,12);
         mesh.cylinder([x,.03,z],[back,.03,z],.035,white);
-        mesh.cylinder([back,.02,z],[top,2.48,z],.025,steel);
+        mesh.cylinder([back,.02,z],[top,height,z],.025,steel);
         mesh.cylinder([x,2.49,z],[top,2.49,z],.021,white);
-        nets.push([[x,0,z],[back,0,z],[top,2.48,z],[x,2.48,z],[14,18,0]]);
+        nets.push([[x,0,z],[back,0,z],[top,height,z],[x,height,z],[14,18,0]]);
       }
       mesh.cylinder([x,2.494,-3.76],[x,2.494,3.76],.054,white,0,12);
       mesh.cylinder([back,.034,-3.72],[back,.034,3.72],.03,white);
-      nets.push([[back,0,-3.7],[back,0,3.7],[top,2.48,3.7],[top,2.48,-3.7],[54,18,0]]);
-      nets.push([[top,2.48,-3.7],[top,2.48,3.7],[x,2.48,3.7],[x,2.48,-3.7],[54,10,0]]);
+      nets.push([[back,0,-halfWidth],[back,0,halfWidth],[top,height,halfWidth],[top,height,-halfWidth],[54,18,0]]);
+      nets.push([[top,height,-halfWidth],[top,height,halfWidth],[x,height,halfWidth],[x,height,-halfWidth],[54,10,0]]);
       for(const edge of [-1,1]){
         const z=34*edge;
         mesh.cylinder([x,0,z],[x,1.57,z],.021,'#ffe662');
@@ -388,7 +421,7 @@
     }
     // Back-of-goal cameras need to see the players and ball through the net.
     mesh.netStart=mesh.count;
-    for(const panel of nets)mesh.panel(...panel,6);
+    for(const panel of nets)netPanel(mesh,...panel);
     return mesh;
   }
 
@@ -576,7 +609,7 @@
       this.canvas=canvas;
       this.program=program(gl);
       this.loc={};
-      for(const name of ['basis','eye','aperture','shadow','clockTime','homeColor','awayColor']){
+      for(const name of ['basis','eye','aperture','shadow','clockTime','homeColor','awayColor','netPoint','netAxis','netMotion']){
         this.loc[name]=gl.getUniformLocation(this.program,name);
       }
       this.arena=makeBuffer(gl,stadium());
@@ -623,6 +656,11 @@
       gl.uniform3fv(loc.eye,v.eye);
       gl.uniform3fv(loc.homeColor,rgb(m.kits[0].primary));
       gl.uniform3fv(loc.awayColor,rgb(m.kits[1].primary));
+      gl.uniform3fv(loc.netMotion,m.net?.motion||[0,0,0]);
+      if(m.net){
+        gl.uniform3fv(loc.netPoint,m.net.point);
+        gl.uniform3fv(loc.netAxis,m.net.axis);
+      }
       gl.uniformMatrix3fv(loc.basis,false,v.matrix);
       gl.uniform2fv(loc.aperture,v.aperture);
       gl.uniform1f(loc.clockTime,options.time??m.time);
