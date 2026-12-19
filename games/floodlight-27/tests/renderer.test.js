@@ -239,3 +239,123 @@ test('a box rotates around its centre while keeping its height and six faces',()
   }
   assert.equal(corners.size,8);
 });
+
+const screens=[[1280,720],[844,390],[390,844],[320,900]];
+function inFrame(camera,w,h,margin=.05) {
+  const view=FL.projection(camera,w,h);
+  return (x,y,z)=>{
+    const [u,v]=view.screen(x,y,z) || [-1,-1];
+    assert.ok(u>w*margin && u<w*(1-margin) && v>h*margin && v<h*(1-margin),
+      [w,h,x,y,z,u,v].join(' '));
+  };
+}
+
+test('a run-up stays in the close shot from boots to head, with room to see the goal',()=>{
+  for(const file of ['teams','rules','ai','match']) require('../play/'+file+'.js');
+  const m=new FL.Match({home:FL.teams[0],away:FL.teams[1]});
+  // Exercise the full approach along the direction set by the restart rules.
+  const kicks=[['penalty',3.16,41.5,0],['corner',2.24,52,33.5],['goalKick',3.01,-47,7],
+    ['free',2.44,24,5],['free',2.44,33,34],['indirect',1.5,47,8]];
+  for(const team of [0,1])for(const side of [-1,1])for(const [kind,gap,x,z] of kicks) {
+    const d=m.dir(team),r=m.rules.restart(kind,team,x*d,z*side);
+    const {angle}=m.players[r.taker], dx=Math.cos(angle),dz=Math.sin(angle);
+    for(const [w,h] of screens) {
+      const inside=inFrame(FL.cameraFor(m,{camera:'close'},w/h),w,h,.08);
+      inside(r.x,m.ball.y,r.z);
+      for(const distance of [gap,gap/2,.76])for(const shoulder of [-.4,.4])for(const y of [0,2.1]) {
+        inside(r.x-dx*distance-shoulder*dz,y,r.z-dz*distance+shoulder*dx);
+      }
+      if(kind==='penalty')for(const post of [-3.71,3.71])for(const y of [0,2.5])inside(52.5*d,y,post);
+    }
+  }
+});
+
+test('goal coverage holds the live mount and follows the ball into either side of the net',()=>{
+  for(const [w,h] of screens)for(const d of [-1,1])for(const side of [-1,1]) {
+    for(const camera of ['broadcast','wide','end','close'])for(const locked of [false,true]) {
+      const m=fixture(null,52.62,side*3.5,d);
+      m.ball.y=2.25;
+      if(locked) {
+        m.keeper={player:{x:50*d,z:-2*side},locked:true};
+        m.dir=team=>team?d:-d;
+      }
+      const shot={camera:FL.cameraFor(m,{camera},w/h),origin:{...m.ball}};
+      m.phase='goal';
+      m.scene={kind:'goal',duration:2};
+      let previous=shot.camera;
+      for(let frame=0;frame<=120;frame++) {
+        const t=m.scene.elapsed=frame/60;
+        m.ball.x=d*(52.62+Math.min(t*18,1.85));
+        m.ball.y=Math.max(.11,2.25-5*t*t);
+        const next=FL.cameraFor(m,{camera},w/h,shot);
+        assert.deepEqual(next.eye,shot.camera.eye);
+        assert.ok(next.fov<=previous.fov+1e-8);
+        const inside=inFrame(next,w,h,.02);
+        inside(m.ball.x,m.ball.y,m.ball.z);
+        if(w>h && frame===120)for(const post of [-3.71,3.71])for(const y of [0,2.5])inside(d*52.5,y,post);
+        previous=next;
+      }
+      assert.ok(previous.fov<shot.camera.fov);
+    }
+  }
+});
+
+test('stoppages hold the contact or line crossing as the loose ball continues',()=>{
+  for(const [w,h] of screens)for(const d of [-1,1])for(const camera of ['close','broadcast']) {
+    for(const kind of ['free','penalty','indirect','throw','corner','goalKick','drop','halftime','fulltime']) {
+      const foul=kind==='free'||kind==='penalty';
+      const out=kind==='corner'||kind==='goalKick';
+      const m=fixture(null,out?52.62:19,kind==='throw'?-34.12:8,d);
+      const {x,y,z}=m.ball;
+      m.players=[{x:x-d,z:z-1},{x:x+d,z:z+1}];
+      const shot={camera:FL.cameraFor(m,{camera},w/h),origin:{...m.ball}};
+      m.scene={kind,elapsed:0,duration:foul?1.25:.9,victim:foul?0:null,offender:foul?1:null};
+      m.ball.x+=d*10;
+      m.ball.z-=6;
+      for(const progress of [0,.25,.5,.75,1]) {
+        m.scene.elapsed=m.scene.duration*progress;
+        const next=FL.cameraFor(m,{camera},w/h,shot);
+        if(!progress)assert.deepEqual(next,shot.camera);
+        const inside=inFrame(next,w,h);
+        if(foul)for(const p of m.players)for(const height of [0,2])inside(p.x,height,p.z);
+        else inside(x,y,z);
+      }
+    }
+  }
+});
+
+test('a cinematic view inherits the smoothed strike shot, hides markers and releases on restart',()=>{
+  for(const file of ['teams','rules','ai','match','models']) require('../play/'+file+'.js');
+  const {gl,draws}=graphics(), w=390,h=844;
+  const renderer=new FL.Renderer({clientWidth:w,clientHeight:h,getContext:()=>gl});
+  const m=new FL.Match({home:FL.teams[0],away:FL.teams[1]});
+  const r=m.rules.restart('penalty',0);
+  const options={camera:'close',strike:{...r,y:.11}};
+  m.phase='play';
+  m.restart=null;
+  Object.assign(m.ball,{x:50,y:1.4,z:2,vx:26});
+  renderer.draw(m,options);
+  m.time+=1/30;
+  m.ball.x=51;
+  renderer.draw(m,options);
+  const live=renderer.previous;
+  assert.notDeepEqual(live.target,FL.cameraFor(m,options,w/h).target);
+  const markers=draws.at(-3).count;
+  renderer.draw(m,{...options,hideIndicators:true});
+  const clean=draws.at(-3).count;
+  assert.ok(clean<markers);
+  const scene={kind:'goal',duration:2,elapsed:0};
+  const visual=Object.assign(Object.create(m),{phase:'goal',scene,ball:{...m.ball,x:52.62}});
+  renderer.draw(visual,{camera:'broadcast'});
+  assert.deepEqual(renderer.previous,live);
+  assert.equal(draws.at(-3).count,clean);
+  scene.elapsed=1;
+  visual.ball.x=54;
+  renderer.draw(visual,{camera:'broadcast'});
+  assert.deepEqual(renderer.previous.eye,live.eye);
+  assert.ok(renderer.previous.fov<live.fov);
+  m.rules.restart('kickoff',1);
+  renderer.draw(m,{camera:'broadcast'});
+  assert.deepEqual(renderer.previous,FL.cameraFor(m,{camera:'broadcast'},w/h));
+  renderer.dispose();
+});

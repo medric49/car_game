@@ -425,13 +425,13 @@
     return mesh;
   }
 
-  function cameraFor(m,options,aspect) {
+  function liveCamera(m,options,aspect) {
     const mode=options.camera || 'broadcast';
     // Keep the chosen mount through the strike. Pan toward the ball instead of
     // jumping to the midfield camera the moment the taker makes contact.
     if(options.strike && (mode==='end'||mode==='close')) {
       const r=options.strike;
-      const base=cameraFor({phase:'restart',restart:r,ball:r,dir:t=>m.dir(t)},{camera:mode},aspect);
+      const base=liveCamera({phase:'restart',restart:r,ball:r,dir:t=>m.dir(t)},{camera:mode},aspect);
       const distance=Math.hypot(m.ball.x-r.x,m.ball.z-r.z);
       const amount=clamp(distance/9,0,1);
       const ball=[m.ball.x,m.ball.y,m.ball.z];
@@ -447,7 +447,7 @@
     const x=clamp(b.x,-52.5,52.5), z=clamp(b.z,-34,34);
     const h=clamp(b.y*.38,.43,3.6);
     const g=m.keeper?.player;
-    if(g && m.keeper.locked && !r && m.phase==='play' && !m.penalty){
+    if(g && m.keeper.locked && !r && (m.phase==='play'||m.scene) && !m.penalty){
       // Keep both gloves in view even while a teammate carries the ball upfield.
       // Face up the pitch so left/right dives correspond to the screen.
       const base=mode==='wide'?24:mode==='end'?17:mode==='close'?9:13;
@@ -479,8 +479,9 @@
         if(r.kind==='corner'){dx=-dir*.32; dz=-Math.sign(z);}
         else if(r.kind==='throw'){dx=dir*.57; dz=-Math.sign(z);}
         else if(r.kind!=='kickoff'){
-          dx=dir*Math.max(3,52.5-dir*x);
-          dz=-z;
+          // Match the approach in setPositions. Longer restarts face upfield.
+          const range=Math.hypot(dir*52.5-x,z);
+          if(range>0 && range<38) {dx=dir*52.5-x; dz=-z;}
         }
       }else if(close){
         dx=dir*Math.max(14,52.5-dir*x);
@@ -493,10 +494,17 @@
       // Film live play slightly over one shoulder so tackles and footwork
       // remain visible when the carrier is between the ball and camera.
       const live=close && !r;
-      const behind=live ? 8.5+1.7*narrow : close ? (penalty?6.6:deadBall?7.8:11.8) : 24;
-      const high=live ? 5.25+narrow : close ? (penalty?2.25:deadBall?3.05:7.7) : 17;
-      const ahead=live ? 3.35 : close && deadBall && !penalty ? 7 : 6;
-      const offset=live ? 2.35-1.7*narrow : close&&deadBall?2.05-1.3*narrow:0;
+      // Leave the run-up in shot, offset enough to see the ball past the taker.
+      const behind=live ? 8.5+1.7*narrow : close ? (penalty?9.25:deadBall?10.2:11.8) : 24;
+      let high=live ? 5.25+narrow : close ? (penalty?2.25:deadBall?3.05:7.7) : 17;
+      const ahead=live ? 3.35 : close && deadBall ? 3.8 : 6;
+      let offset=live ? 2.35-1.7*narrow : close&&deadBall?2.4-1.1*narrow:0;
+      if(close && r?.kind==='goalKick')offset=dir*Math.sign(z)*2.7;
+      if(close && r?.kind==='corner') {
+        // Look over the advertising boards at the taker's feet.
+        high=9.3;
+        offset=-dir*Math.sign(z)*3.3;
+      }
       eye=[x-dx*behind-dz*offset,high+h*.5,z-dz*behind+dx*offset];
       target=[x+dx*ahead,h+.21,z+dz*ahead];
       fov=(live ? 48 : close ? (penalty?39:deadBall?43:51) : 45) + narrow*21;
@@ -508,13 +516,63 @@
       const scale=(wide?1.36:1)*(1+.12*narrow);
       const side=clamp(x*.17,-7.5,7.5);
       const nearLine=clamp((Math.abs(z)-19)/15,0,1);
-      const centerX=x*(1-(wide?.17:.115));
+      const centerX=x*(1-(wide?.17:.115)*(1-.2*narrow));
       const centerZ=z-nearLine*Math.sign(z)*3.2;
       eye=[centerX-side,scale*(21+nearLine*3.1),centerZ+scale*24];
       target=[centerX,h,centerZ];
       fov=39+22*narrow;
     }
     return {eye,target,fov};
+  }
+
+  // Hold the last live mount, including the tracking lag of a fast shot.
+  // A pan and optical zoom never move the camera through the net or the stands.
+  function cameraFor(m,options,aspect,shot) {
+    const camera=shot?.camera || liveCamera(m,options,aspect);
+    const scene=m.scene;
+    if(!scene || !scene.elapsed)return camera;
+    const origin=shot?.origin || m.ball;
+    const {eye,target,fov}=camera;
+    const {kind,offender,victim,elapsed,duration}=scene;
+    const goal=kind==='goal';
+    const a=m.players?.[victim], b=m.players?.[offender];
+    const contact=a || b;
+    const aperture=Math.tan(fov*Math.PI/360);
+    const range=Math.hypot(origin.x-eye[0],origin.y-eye[1],origin.z-eye[2]);
+    // Keep the line crossing in view, even if the ball flies into the stands.
+    let focus=[origin.x,Math.max(.72,origin.y*.8),origin.z];
+    if(goal) {
+      // Show the goalmouth. On a tight portrait shot favour the part of the
+      // net where the ball landed instead of cutting the ball out of frame.
+      const tight=clamp(1-range*aperture*aspect/5,.12,.85);
+      focus=[52.85*Math.sign(origin.x),1.06,m.ball.z*tight];
+    }else if(contact) {
+      // Follow both players. Ease back to the ball's original position for
+      // a recalled advantage that leaves the challenge behind the camera.
+      const other=b || contact;
+      const x=mix(contact.x,other.x,.44), z=mix(contact.z,other.z,.44);
+      const weight=clamp((10-Math.hypot(x-origin.x,z-origin.z))/6,0,1);
+      focus=[mix(origin.x,x,weight),mix(focus[1],.81,weight),mix(origin.z,z,weight)];
+    }
+    // Interpolate directions at equal depth, so a distant goal viewed from
+    // a locked keeper camera doesn't whip past the centre in the first frames.
+    const axis=sub(target,eye), aim=sub(focus,eye);
+    const depth=dot(axis,aim);
+    const angle=Math.acos(clamp(depth/(Math.hypot(...axis)*Math.hypot(...aim)),-1,1));
+    if(angle>Math.PI/3)return camera;
+    const smooth=t=>t*t*(3-2*t);
+    const t=Math.min(1,elapsed/clamp(2.2*angle,.54,duration));
+    // Carry the pan into the net as the ball crosses, then ease to a stop.
+    const pan=goal ? 1-(1-t)**2 : smooth(t);
+    const zoom=smooth(clamp(elapsed/duration,0,1));
+    const scale=dot(axis,axis)/depth;
+    const center=target.map((v,i)=>mix(v,eye[i]+aim[i]*scale,pan));
+    // Leave headroom for the crossbar or both players in a challenge. Limit
+    // the zoom on short stoppages and on the already low, close angles.
+    const size=goal ? Math.max(4.8,4.5/aspect) :
+      contact ? Math.max(3.8,2.3/aspect) : Math.max(6,3.2/aspect);
+    const factor=clamp(size/(range*aperture),goal?.42:contact?.53:.76,.94);
+    return {eye,target:center,fov:Math.atan(aperture*factor**zoom)*360/Math.PI};
   }
 
   function projection(camera,w,h){
@@ -543,7 +601,7 @@
     mesh.panel([x-r,.022,z-r],[x+r,.022,z-r],[x+r,.022,z+r],[x-r,.022,z+r],[strength,0,0],11);
   }
   function indicators(mesh,m,v,options){
-    if(!m.ball||options.camera==='menu'||options.clean)return;
+    if(!m.ball||m.scene||options.camera==='menu'||options.clean||options.hideIndicators)return;
     const b=m.ball,player=m.players[m.selected];
     if(player&&!player.red&&m.phase!=='goal'&&m.phase!=='fulltime'){
       ring(mesh,player.x,.034,player.z,.69,.057,lime);
@@ -631,13 +689,25 @@
       const ratio=Math.min(globalThis.devicePixelRatio||1,1.75,2200/width,1440/height);
       const w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio));
       if(canvas.width!==w||canvas.height!==h){ canvas.width=w;canvas.height=h; }
-      const camera=cameraFor(m,options,width/height);
+      const aspect=width/height;
+      if(!m.scene)this.shot=null;
+      else if(this.shot?.scene!==m.scene) {
+        const live=this.previousPhase==='play'||this.previousPhase==='restart';
+        this.shot={scene:m.scene,origin:{...m.ball},
+          camera:live ? this.previous : liveCamera(m,options,aspect)};
+      }
+      const camera=cameraFor(m,options,aspect,this.shot);
       // Smooth the tracking mount without interpolating across camera cuts.
       const dt=m.time-(this.previousTime||0);
       const mount=options.camera+(m.keeper?.locked?'Keeper':'');
-      if(this.previous && this.previousMode===mount && this.previousPhase===m.phase &&
+      if(!m.scene && this.previous && this.previousMode===mount && this.previousPhase===m.phase &&
         this.match===m && dt>=0 && dt<.25 && m.phase==='play'){
-        const amount=1-Math.exp(-dt*(options.camera==='close'?12:7));
+        // Catch up before a fast shot leaves the frame on a portrait screen.
+        const b=m.ball;
+        const edge=clamp(Math.max(Math.abs(b.x)-44.5,Math.abs(b.z)-26)/8,0,1);
+        const speed=Math.hypot(b.vx||0,b.vz||0);
+        const rate=(options.camera==='close'?12:7)+edge*Math.max(0,speed-9)*1.6;
+        const amount=1-Math.exp(-dt*rate);
         for(const key of ['eye','target'])for(let i=0;i<3;i++){
           camera[key][i]=mix(this.previous[key][i],camera[key][i],amount);
         }
