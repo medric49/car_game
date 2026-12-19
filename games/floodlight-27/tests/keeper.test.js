@@ -406,3 +406,24 @@ test('kicking adds range to a punt without powering up throws',()=>{
   assert.ok(speed(95,'long')>speed(35,'long')*1.1);
   assert.equal(speed(95,'short'),speed(35,'short'));
 });
+
+test('a visiting penalty keeper dives once and stays committed on both correct and wrong guesses',()=>{
+  for (const half of [1,2]) for (const correct of [false,true]) {
+    const m=fixture(half), keeper=m.players[11], d=m.dir(0);
+    m.rules.restart('penalty',0);
+    m.rng=()=>correct?.4:.9;
+    m.step({action:'shoot',aimX:d,aimZ:.24*d,power:.65,lift:.4});
+    const direction=m.penalty.saveSide;
+    assert.equal(direction,correct?d:-d);
+    repeat(m,10);
+    assert.equal(keeper.action,'dive');
+    assert.ok(keeper.z*direction>.75);
+    const before=keeper.anim;
+    repeat(m,6);
+    assert.ok(keeper.anim<before && keeper.z*direction>1.2);
+    for(let i=0;i<20 && m.phase==='play' && m.ball.last!==keeper.id;i++) m.step();
+    if(correct) assert.equal(m.ball.last,keeper.id);
+    else assert.equal(m.phase,'goal');
+    assert.equal(keeper.action,'dive');
+  }
+});
