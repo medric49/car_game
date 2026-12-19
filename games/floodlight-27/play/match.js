@@ -269,7 +269,7 @@
   }
   function player(member, team, slot) {
     return F.Fitness.reset({
-      ...member, attributes:{...member.attributes}, assignedPosition:member.position,
+      ...member, attributes:{...member.attributes}, assignedPosition:member.position, callForPass:0,
       ...F.Duels.fresh(), id:team*11+slot, team, slot, yellow:0, red:false,
       action:'', anim:0, duration:0, travel:0, held:false, side:1, cooldown:0, skillTime:0
     });
@@ -353,7 +353,7 @@
       // slot, assigned position and duties, even when replacing a keeper.
       const oldName = p.name, role = p.role;
       Object.assign(p, replacement, {attributes:{...replacement.attributes}}, F.Duels.fresh(),
-        {role, yellow:0, travel:0, cooldown:0, skillTime:0, action:'', anim:0});
+        {role, yellow:0, travel:0, cooldown:0, skillTime:0, action:'', anim:0, callForPass:0});
       F.Fitness.reset(p);
       this.rules.refreshTaker(team);
       // A CPU change must not hide the referee's explanation of the stoppage.
@@ -637,6 +637,11 @@
       if (!sliding && p.skillTime <= 0 && !['kick','throw','head','dive','fall','smother'].includes(p.action)) {
         let facing = length(x,z) > .08 ? Math.atan2(z,x)
           : dribbling ? p.angle : Math.atan2(b.z-p.z,b.x-p.x);
+        // Open up to receive when settling into a pocket. A runner at full
+        // speed still faces the direction of travel.
+        if (p.callForPass>0 && !dribbling && length(p.vx,p.vz)<2.5) {
+          facing = Math.atan2(b.z-p.z,b.x-p.x);
+        }
         if (p.jockey) facing = Math.atan2(b.z-p.z,b.x-p.x);
         if (p.strafe) facing = Math.atan2(-p.z,52.5*this.dir(p.team)-p.x);
         if (input.disguise && b.owner===null && outfield) facing = this.dir(p.team)>0 ? 0 : Math.PI;
@@ -1085,7 +1090,7 @@
       if (this.phase !== 'play' && this.phase !== 'restart') return;
       this.time += dt;
       this.expiry();
-      const was = this.phase, b = this.ball;
+      const was = this.phase, b = this.ball, owner = b.owner;
       this.prevBall.x=b.x;
       this.prevBall.y=b.y;
       this.prevBall.z=b.z;
@@ -1093,6 +1098,8 @@
       if (was === 'restart') this.setPiece(input);
       else this.play(input);
       this.rules.step(dt);
+      // Retire the old invitation before rendering a kick or a turnover.
+      if (owner!==null && (b.owner!==owner || this.phase!=='play')) this.ai.attack.reset();
     }
   }
   Object.assign(F,{Match,styles,teamStyles});

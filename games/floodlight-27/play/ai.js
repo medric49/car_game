@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
-  if(typeof module!=='undefined' && module.exports) require('./ratings.js');
-  const {ability} = F;
+  if(typeof module!=='undefined' && module.exports) require('./support.js');
+  const {ability,passingRoom:room} = F;
   // Seconds between decisions, pressure depth, anticipation and passing vision,
   // unpressured shot error (metres at 18 m), attacking flair and willingness to contest.
   const levels = [
@@ -73,24 +73,12 @@
     return path.at(-1);
   }
 
-  // Low passes require an open corridor. A high pass mainly needs a safe landing.
-  function room(p,q,opponents) {
-    const dx=q.x-p.x, dz=q.z-p.z, lengthSq=dx*dx+dz*dz||1;
-    let space=12, lane=8;
-    for(const d of opponents) {
-      const x=d.x+d.vx*.22, z=d.z+d.vz*.22;
-      space=Math.min(space,Math.hypot(q.x-x,q.z-z));
-      const f=((x-p.x)*dx+(z-p.z)*dz)/lengthSq;
-      if(f>0 && f<1) lane=Math.min(lane,Math.hypot(x-p.x-f*dx,z-p.z-f*dz));
-    }
-    return {space,lane};
-  }
-
   class AI {
     constructor(match) {
       this.m=match;
       this.skills=[levels[2],levels[match.level-1] || levels[2]];
       this.plans=[];
+      this.attack=new F.Support();
       this.next=[0,0];
       this.lastOwner=null;
       this.ownerSince=0;
@@ -144,6 +132,7 @@
 
     update(input={}) {
       const m=this.m,b=m.ball,owner=m.players[b.owner];
+      this.attack.tick(m,owner);
       const buildUp=m.styles?.buildUp || 'balanced', defence=m.styles?.defence || 'balanced';
       if(this.buildUp!==buildUp || this.defence!==defence) {
         this.buildUp=buildUp;
@@ -291,7 +280,9 @@
       // drag the nearest midfielder upfield on a long chase.
       const engage=!lowBlock || d*b.x<0 || closers[0]?.score<8;
       const marked=new Set();
-      for(const p of own) {
+      const support=attacking && owner && this.attack;
+      const ordered=support ? support.arrange(this,owner,own,rivals,line) : own;
+      for(const p of ordered) {
         let command;
         if(p===owner) command=this.carry(p,own,rivals,skill,line);
         else if(p.role==='GK') command=this.keeper(p,points[p.id],skill,path,owner);
@@ -306,7 +297,7 @@
           const x=Math.min(d*(owner.x+offset.x*5),line-.85);
           command=move(p,d*clamp(x,-50,50),clamp(owner.z+offset.z*5,-32,32),p.stamina>.12);
         } else if(attacking) {
-          command=this.support(p,own,skill,line,urgent);
+          command=this.support(p,own,skill,line,urgent,support);
         } else {
           command=this.cover(p,rivals,owner,marked,skill);
         }
@@ -320,7 +311,7 @@
       }
     }
 
-    support(p,own,skill,line,urgent) {
+    support(p,own,skill,line,urgent,support) {
       const m=this.m,b=m.ball,d=m.dir(p.team),bx=b.x*d,wing=Math.abs(p.baseZ)>18;
       const run=m.runner===p.id && m.runUntil>m.time;
       const build=this.buildStyle(p);
@@ -396,11 +387,20 @@
         z+=Math.sign(z-q.z || p.id-q.id)*(6-Math.abs(q.z-z))*.55;
       }
       // Remain available until the pass is made. Once kicked, meet() takes over.
-      x=Math.min(x,line-.3-2.2*(1-positioning));
+      const limit=Math.min(48,line-.3-2.2*(1-positioning));
+      x=clamp(x,-48,limit);
+      z=clamp(z,-31,31);
+      let check=false;
+      if(support && !support.fixed.includes(p)) {
+        const spot=support.choose(p,{x:d*x,z},limit);
+        x=spot.x*d;
+        z=spot.z;
+        check=spot.check;
+      }
       const advance=build==='fast' || build==='counter' && p.role==='MF' && p.slot!==6 ||
         p.role==='FW' && skill.press>=2 && build!=='slow' && build!=='short';
-      const sprint=run || advance && x-p.x*d>5 || p.x*d>line;
-      return move(p,d*clamp(x,-48,48),clamp(z,-31,31),sprint && p.stamina>.18);
+      const sprint=run || check || advance && x-p.x*d>5 || p.x*d>line;
+      return move(p,d*x,z,sprint && p.stamina>.18);
     }
 
     cover(p,rivals,owner,marked,skill) {
