@@ -67,7 +67,10 @@ test('a sustained keyboard sprint tapers to a jog, without pulsing back to sprin
 
 test('recovery respects effort and does not restore long-term endurance',()=>{
   const m=match(),[standing,jogging,shielding]=m.players;
-  for(const p of [standing,jogging,shielding]) run(m,p,375);
+  for(const p of [standing,jogging,shielding]) {
+    p.attributes.stamina=75; // Same endurance, different effort during recovery.
+    run(m,p,375);
+  }
   const before=standing.stamina;
   run(m,standing,120,{sprint:true});
   run(m,jogging,120,{x:1});
@@ -85,6 +88,7 @@ test('recovery respects effort and does not restore long-term endurance',()=>{
 test('endurance scales with match length while the reserve drains in real seconds',()=>{
   const samples=[3,5,10].map(minutes=>{
     const m=match(minutes),[a,b]=m.players;
+    a.attributes.stamina=b.attributes.stamina=75;
     run(m,a,minutes*30*60,{x:1});
     run(m,b,180);
     return [a.stamina,b.sprintEnergy];
@@ -97,7 +101,7 @@ test('endurance scales with match length while the reserve drains in real second
 
 test('low endurance limits repeat sprints even with a full reserve',()=>{
   const m=match(),fresh=m.players[9],tired=m.players[20];
-  tired.rating=fresh.rating;
+  tired.attributes={...fresh.attributes};
   tired.stamina=.1;
   run(m,fresh,270);
   run(m,tired,270);

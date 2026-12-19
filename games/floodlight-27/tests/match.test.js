@@ -173,11 +173,16 @@ test('a queued first-time shot fires on a short pass but expires before a long l
     m.step({action:'shoot'});
     assert.equal(m.queued.id,receiver);
     assert.equal(m.stats[0].shots,0);
-    for (let i=0;i<150 && m.ball.owner===null && !m.stats[0].shots;i++) m.step();
+    // Test the receiver's first contact. A high lob can now be headed on
+    // immediately, in which case waiting for possession skips the reception.
+    for (let i=0;i<150 && m.ball.last!==receiver;i++) m.step();
     assert.equal(m.ball.last,receiver);
     assert.equal(m.queued,null);
     assert.equal(m.stats[0].shots,action==='short' ? 1 : 0);
-    assert.equal(m.ball.owner,action==='short' ? null : receiver);
+    if (action==='lob' && m.players[receiver].action==='head') {
+      assert.equal(m.stats[0].passes,2);
+      assert.equal(m.ball.owner,null);
+    } else assert.equal(m.ball.owner,action==='short' ? null : receiver);
   }
 });
 

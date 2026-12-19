@@ -9,6 +9,12 @@
   const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
   const nearest = (list, x, z) => list.reduce((a,b) => distance(a,x,z) <= distance(b,x,z) ? a : b);
   const place = (p,x,z) => { p.x = x; p.z = z; };
+  // Pick from the players still on the pitch. A tired specialist can yield
+  // to a fresh substitute, and a sent-off specialist is never eligible.
+  function specialist(field, technique, supporting) {
+    const score = p => (.8*F.ability(p,technique)+.2*F.ability(p,supporting))*(.9+.1*p.stamina);
+    return field.reduce((best,p) => score(p)>score(best) ? p : best);
+  }
 
   // Only reposition a player who is inside a prohibited radius. Choose an
   // inward fallback along a touchline rather than placing anyone out of play.
@@ -160,8 +166,10 @@
       const field = taking.filter(p => p.role !== 'GK');
       let taker;
       if (kind === 'goalKick' || (kind === 'drop' && box(x,z,d))) taker = taking.find(p => p.role === 'GK');
-      if (kind === 'penalty' || kind === 'kickoff') taker = field.find(p => p.slot === 9);
-      if (kind === 'corner') taker = field.find(p => p.slot === (d*z > 0 ? 7 : 5));
+      if (kind === 'kickoff') taker = field.find(p => p.slot === 9);
+      if (kind === 'penalty') taker = specialist(field,'penalties','composure');
+      if (kind === 'corner') taker = specialist(field,'crossing','curve');
+      if (kind === 'free' && Math.hypot(d*X-x,z)<=35) taker = specialist(field,'freeKicks','curve');
       if (!taker) taker = nearest(field,x,z);
 
       for (const p of m.players) {
@@ -304,7 +312,7 @@
           // replace that player with a specialist at this stoppage.
           const cover = remaining.find(p => p.role === 'DF') || remaining[0];
           player.slot = cover.slot;
-          Object.assign(cover,{role:'GK',slot:0,baseX:-49*m.dir(cover.team),baseZ:0});
+          Object.assign(cover,{role:'GK',assignedPosition:'GK',slot:0,baseX:-49*m.dir(cover.team),baseZ:0});
           place(cover,cover.baseX,0);
         }
       }
