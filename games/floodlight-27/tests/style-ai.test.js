@@ -188,3 +188,62 @@ test('a trailing opponent comes alongside, jostles and then attempts the tackle'
     assert.ok(tackle);
   }
 });
+
+test('natural midfield roles change support and recovery on the assigned flank after changing ends',()=>{
+  for(const half of [1,2]) for(const [id,wide] of [[5,'LM'],[7,'RM']]) {
+    const m=fixture(half,6), p=m.players[id], d=m.dir(0);
+    const side=Math.sign(p.baseZ);
+    const skill=m.ai.skills[0];
+    const support=position=>{
+      Object.assign(p,{position,x:3*d,z:p.baseZ});
+      return m.ai.support(p,[p],skill,40,false);
+    };
+    assert.ok(support('CAM').x*d>0);
+    assert.ok(support('CDM').x*d<0);
+    assert.ok(support(wide).z*side>0);
+    assert.equal(support(wide==='LM'?'RM':'LM').z,0);
+    Object.assign(p,{position:wide,x:-5*d,z:p.baseZ*.77});
+    const cover=m.ai.cover(p,[],null,new Set(),skill);
+    assert.ok(cover.z*side>0 && cover.x*d<0);
+    // Moving to the central holding slot should not drag the screen to the wing.
+    const pivot=m.players[6];
+    pivot.position=wide;
+    assert.equal(m.ai.support(pivot,[pivot],skill,40,false).z,0);
+  }
+});
+
+test('the visiting coach replaces an exhausted player by assigned position and flank',()=>{
+  for(const [slot,preferred,alternative] of [[1,'LB','CB'],[5,'LM','RM'],[7,'RM','LM'],[9,'ST','RW']]) {
+    const m=fixture(2,6), p=m.players[11+slot];
+    m.clock=3600;
+    m.rules.restart('free',0,24,1);
+    p.stamina=.1;
+    // The departing centre-back has been filling in at left-back.
+    if(slot===1) Object.assign(p,{position:'CB',assignedPosition:'LB'});
+    const option=position=>m.bench[1].find(q=>q.position===position);
+    const exact={...option(preferred),rating:p.rating-3};
+    m.bench[1]=[{...option(alternative),rating:p.rating},exact];
+    m.ai.update();
+    assert.equal(m.subs[1],1);
+    assert.equal(p.name,exact.name);
+    assert.equal(p.slot,slot);
+  }
+});
+
+test('central players filling wide slots stay on their flank but make more conservative runs',()=>{
+  for(const half of [1,2]) {
+    const m=fixture(half,6), d=m.dir(0);
+    const support=p=>m.ai.support(p,[p],m.ai.skills[0],40,false);
+    const fullback=m.players[1], winger=m.players[10];
+    fullback.x=-12*d;
+    assert.ok(support(fullback).x*d>0);
+    fullback.position='CB';
+    assert.ok(support(fullback).x*d<0);
+    winger.z=22*d;
+    assert.ok(support(winger).z*d>0);
+    winger.position='ST';
+    assert.ok(support(winger).z*d<0);
+    winger.z=0;
+    assert.ok(support(winger).z*d>0);
+  }
+});

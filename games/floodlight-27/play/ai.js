@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
+  if(typeof module!=='undefined' && module.exports) require('./ratings.js');
+  const {ability} = F;
   // Seconds between decisions, pressure depth, anticipation and passing vision,
   // unpressured shot error (metres at 18 m), attacking flair and willingness to contest.
   const levels = [
@@ -25,6 +27,10 @@
   };
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const dist = (a,b) => Math.hypot(b.x-a.x,b.z-a.z);
+  // Slots keep their flank when the teams change ends. A wide midfielder can
+  // cover the corresponding outside midfield slot without changing the 4-3-3.
+  const sameFlank = (p,position) => p.slot===5 && position==='LM' || p.slot===7 && position==='RM';
+  const reactionTime = (p,skill) => skill.delay*(1.45-.6*ability(p,'reactions'));
   function direction(x,z) {
     const length = Math.hypot(x,z) || 1;
     return {x:x/length, z:z/length};
@@ -56,10 +62,13 @@
     }
     return samples;
   }
-  function meet(p,path) {
+  function meet(p,path,defending) {
+    const delay=(1-ability(p,'reactions'))*.18;
+    const speed=5.9+2*ability(p,'sprintSpeed');
+    const reach=defending && p.role!=='GK' ? .25+.4*ability(p,'interceptions') : .55;
     for(const point of path) {
       const dx=point.x-p.x, dz=point.z-p.z;
-      if(dx*dx+dz*dz < (point.t*7.4+.55)**2) return point;
+      if(dx*dx+dz*dz < (Math.max(0,point.t-delay)*speed+reach)**2) return point;
     }
     return path.at(-1);
   }
@@ -188,7 +197,9 @@
       for(let side=0;side<2;side++) {
         const skill=this.skills[side];
         if(!changed && m.time+1e-8<this.next[side]) continue;
-        this.next[side]=m.time+skill.delay;
+        // Only the first touch uses the new carrier's reaction time. A long
+        // possession still gives both teams their regular difficulty cadence.
+        this.next[side]=m.time+(changed && owner?.team===side ? reactionTime(owner,skill) : skill.delay);
         this.plan(side,sides[side],sides[1-side],owner,path,team===side);
       }
     }
@@ -207,8 +218,14 @@
       for (const p of candidates) {
         if (changes===2 || !m.canSub(1)) break;
         const bench=m.bench[1];
-        const best=bench.reduce((i,q,j)=>q.role===p.role && (i<0 || q.rating>bench[i].rating) ? j : i,-1);
-        if (best<0 || p.rating-urgency(p)>bench[best].rating) continue;
+        const slot=p.assignedPosition ?? p.position;
+        let best=-1, value=-Infinity;
+        for(const [i,q] of bench.entries()) {
+          if(q.role!==p.role) continue;
+          const penalty=q.position===slot ? 0 : sameFlank(p,q.position) ? 2 : q.position==='CM' ? 4 : 9;
+          if(q.rating-penalty>value) { best=i; value=q.rating-penalty; }
+        }
+        if(best<0 || p.rating-urgency(p)>value) continue;
         if (m.substitute(1,p.id,best)) changes++;
       }
     }
@@ -219,6 +236,13 @@
       if(phase==='restart') {
         if(!r || p.id!==r.taker || r.team!==1 || r.elapsed<.86+this.skills[1].delay) return still;
         return this.restart(p,r);
+      }
+      // Read the shot on the physics clock. Waiting for the next tactical
+      // update here would round every keeper's reaction to the same delay.
+      if(p.role==='GK') {
+        const m=this.m,b=m.ball,d=m.dir(p.team);
+        if(b.owner===null && b.vx*d<-12 && 52.5+d*b.x<30 && m.players[b.last]?.team!==p.team &&
+            m.time-(m.releasedAt??this.ownerSince)<this.skills[p.team].delay*(1.75-ability(p,'reflexes'))) return still;
       }
       return this.plans[p.id] || still;
     }
@@ -237,7 +261,7 @@
       const receiver=m.players[b.target];
       for(const p of own) {
         if(p===owner) continue;
-        const point=path ? meet(p,path) : {
+        const point=path ? meet(p,path,!attacking) : {
           x:owner.x+owner.vx*skill.lead, z:owner.z+owner.vz*skill.lead
         };
         points[p.id]=point;
@@ -248,6 +272,7 @@
         const score=dist(p,point)
           - (path && p===receiver ? 4 : 0)
           + (path && p.id===b.last && dist(p,b)>1 ? 5 : 0)
+          - (!attacking ? 2*(ability(p,path?'interceptions':'aggression')-.75) : 0)
           + (owner && p.role==='DF' && b.x*d>-15 ? 4 : 0);
         rank.push({p,score});
       }
@@ -299,16 +324,19 @@
       const m=this.m,b=m.ball,d=m.dir(p.team),bx=b.x*d,wing=Math.abs(p.baseZ)>18;
       const run=m.runner===p.id && m.runUntil>m.time;
       const build=this.buildStyle(p);
+      const positioning=ability(p,'positioning');
       let x,z;
       if(p.role==='DF') {
-        x=clamp(.72*bx-18,-43,17)+(wing ? 8 : 0);
+        x=clamp(.72*bx-18,-43,17);
+        if(wing) x+=p.position==='CB'?4:8;
         z=p.baseZ*1.05+b.z*.16;
       } else if(p.role==='MF') {
         x=clamp(bx*.85+(p.slot===6?-9:3),-34,39);
         z=p.baseZ+b.z*.26;
       } else {
-        x=Math.max(1, bx+(wing?13:19));
+        x=Math.max(1,bx+(wing?13:19)+5*(positioning-.75));
         z=p.baseZ*clamp((47-bx)/26,.32,1.1)+b.z*.12;
+        if(wing && p.position==='ST') z*=.8;
         if(bx>30 && Math.abs(b.z)>13) {
           // Occupy different depths for the near post, cutback and back post.
           x=wing ? 40 + (b.z*p.baseZ>0 ? -4 : 3) : 45;
@@ -355,13 +383,20 @@
         x+=(this.mentality-3)*(p.role==='MF'?4:3);
         if(this.wide && Math.abs(p.baseZ)>12) z+=Math.sign(p.baseZ)*6;
       }
+      // Players retain their assigned lane. Within it, a creator finds a
+      // pocket inside, a holding midfielder sits deeper and a wide one overlaps.
+      if(p.role==='MF' && p.slot!==6) {
+        if(p.position==='CAM') {x+=1.5; z*=.85;}
+        if(p.position==='CDM') {x-=3; z*=.9;}
+        if(sameFlank(p,p.position)) z+=Math.sign(p.baseZ)*3;
+      }
       if(run) x=51;
       for(const q of own) {
         if(q===p || Math.abs(q.x-d*x)>6 || Math.abs(q.z-z)>6) continue;
         z+=Math.sign(z-q.z || p.id-q.id)*(6-Math.abs(q.z-z))*.55;
       }
       // Remain available until the pass is made. Once kicked, meet() takes over.
-      x=Math.min(x,line-.85);
+      x=Math.min(x,line-.3-2.2*(1-positioning));
       const advance=build==='fast' || build==='counter' && p.role==='MF' && p.slot!==6 ||
         p.role==='FW' && skill.press>=2 && build!=='slow' && build!=='short';
       const sprint=run || advance && x-p.x*d>5 || p.x*d>line;
@@ -395,9 +430,14 @@
         x+=(this.mentality-3)*3+(this.press?4:0);
         if(this.wide) z=clamp(z+.18*p.baseZ,-31,31);
       }
+      if(sameFlank(p,p.position)) {
+        x-=2;
+        z+=Math.sign(p.baseZ)*3;
+      }
       const roles=defence==='role';
       if(roles ? p.slot!==6 && p.slot!==9 : p.role!=='FW') {
-        let threat=null, nearest=roles ? 22 : 11+skill.press;
+        const awareness=ability(p,'defensiveAwareness');
+        let threat=null, nearest=(roles ? 22 : 11+skill.press)+6*(awareness-.75);
         const opposite=p.role==='DF' ? 'FW' : p.role==='FW' ? 'DF' : 'MF';
         for(const a of rivals) {
           if(a===owner || a.role==='GK' || marked.has(a.id) || d*a.x>x+10) continue;
@@ -410,9 +450,11 @@
         }
         if(threat) {
           marked.add(threat.id);
-          if(roles) x=clamp((threat.x+threat.vx*skill.lead)*d-1.3,x-12,x+7);
+          const lead=skill.lead*(.4+.8*awareness);
+          if(roles) x=clamp((threat.x+threat.vx*lead)*d-1.3,x-12,x+7);
           else if(defence!=='high' || bx<-25) x=Math.min(x,threat.x*d-1.6);
-          z+=(threat.z+threat.vz*skill.lead-z)*(roles ? .92 : .45+skill.press*.09);
+          const tracking=(roles ? .92 : .45+skill.press*.09)+.3*(awareness-.75);
+          z+=(threat.z+threat.vz*lead-z)*tracking;
         }
       }
       const sprint=p.x*d>x+5 && (bx<-10 || skill.press>=4 || defence==='deep' || roles) ||
@@ -423,23 +465,23 @@
     keeper(p,spot,skill,path,owner) {
       const m=this.m,d=m.dir(p.team),b=m.ball;
       const range=52.5+d*b.x;
-      if(owner && owner.team!==p.team && range<6+skill.press && Math.abs(owner.z)<6) {
+      const positioning=ability(p,'gkPositioning');
+      if(owner && owner.team!==p.team && range<4.5+2*positioning+skill.press && Math.abs(owner.z)<6) {
         // Narrow the angle on a breakaway. Hands are reserved for a loose ball.
         const rush=move(p,owner.x,owner.z,true);
         if(dist(p,owner)<1.6 && !p.cooldown && !owner.skillTime && m.rng()<skill.contest)
           rush.action='tackle';
         return rush;
       }
-      // A keeper needs a moment to read a strike before committing to a side.
-      const shot=path && b.vx*d<-12 && range<30;
-      if(shot && m.time-this.ownerSince+.0001<skill.delay) return still;
       if(path && d*spot.x<-37 && Math.abs(spot.z)<17 &&
          (dist(p,spot)<8 || b.target===p.id)) return move(p,spot.x,spot.z,true);
-      const depth=clamp(range*.14,1.1,5.7);
+      // Step out along the line from the goal centre to the ball. A keeper
+      // who reads angles poorly stays deeper and protects less of the near post.
+      const depth=clamp(range*(.08+.08*positioning),1.1,5.7);
       const x=d*(-52.5+depth);
       let z=b.z*depth/Math.max(2,range);
       if(b.vx*d<-6 && range<25) {
-        const t=clamp((x-b.x)/b.vx,0,skill.lead+.1);
+        const t=clamp((x-b.x)/b.vx,0,skill.lead+.1*positioning);
         z=b.z+b.vz*t;
       }
       return move(p,x,clamp(z,-3.1,3.1),range<19);
@@ -478,10 +520,11 @@
       const front=behind<0;
       const outside=d*p.x>-35 || Math.abs(p.z)>21;
       if(owner.skillTime>.1 && skill.press>=3) return command;
+      const contest=Math.min(1,skill.contest*(.55+.6*ability(p,'aggression')));
       if(distTo<=1.66 && rear<=.72
-         && m.rng()<skill.contest) command.action='tackle';
+         && m.rng()<contest) command.action='tackle';
       else if(front && outside && !p.yellow && distTo>1.85 && distTo<2.88 &&
-        m.rng()<skill.contest*.035) command.action='slide';
+        m.rng()<contest*.035) command.action='slide';
       return command;
     }
 
@@ -510,20 +553,23 @@
       const facing=blocker && d*(blocker.x-p.x)>-.4;
       const keeper=p.role==='GK', build=this.buildStyle(p), plan=passing[build];
       const urgent=near<(facing?3.9:2.3);
-      const ready=held>=skill.delay && !(p.cooldown>0);
+      const ready=held+1e-8>=reactionTime(p,skill) && !(p.cooldown>0);
       const caller=m.players[m.caller];
       if(ready && p.team===0 && caller && caller!==p && !caller.red && m.callUntil>m.time)
         return pass(p,caller,dist(p,caller)>24?'long':'short');
-      if(ready && !wide && goal<13+skill.press*1.65 && Math.abs(p.z)<(53-x)*1.35+2 &&
+      const shotRange=13+skill.press*1.65+5*(ability(p,'longShots')-.75);
+      if(ready && !wide && goal<shotRange && Math.abs(p.z)<(53-x)*1.35+2 &&
           (urgent || goal<12.5 || held>1.4)) return this.shoot(p,rivals,skill);
 
       const canPass=keeper ? held>.85 : held>plan.wait+skill.delay || urgent || wide;
       if(ready && canPass) {
+        const vision=ability(p,'vision');
+        const range=keeper ? 34+24*ability(p,'kicking') : Math.max(8,skill.vision+plan.range+16*(vision-.75));
         let best=null, value=-Infinity;
         for(const q of own) {
           if(q===p || q.role==='GK' || d*q.x>line-.08) continue;
           const length=dist(p,q), progress=d*q.x-x;
-          if(length<4 || length>(keeper?52:skill.vision+plan.range) || progress<(urgent?-18:-plan.back)) continue;
+          if(length<4 || length>range || progress<(urgent?-18:-plan.back)) continue;
           const {space,lane}=room(p,q,rivals);
           const cross=wide && d*q.x>34 && Math.abs(q.z)<11;
           const high=length>24 || cross || (lane<1.6 && length>11);
@@ -531,7 +577,7 @@
           const action=high ? (through?'lob':'long') : (through?'through':'short');
           const merit=progress*plan.forward+Math.min(space,8)*1.38-length*plan.distance
             - (high?5.6:Math.max(0,2.2-lane)*7) - Math.max(0,4-space)*3
-            + (Math.abs(p.z)-Math.abs(q.z))*.19 + (through?3:0) + (cross?11:0)
+            + (Math.abs(p.z)-Math.abs(q.z))*.19 + (through?4*vision:0) + (cross?11:0)
             + (m.rng()-.5)*skill.error*2.5;
           if(merit>value) { value=merit; best=pass(p,q,action); }
         }
@@ -571,7 +617,7 @@
         const {space,lane}=room(p,q,rivals);
         let merit=space+.7*lane-.42*length+.31*progress;
         if(r.kind==='corner') merit=.6*space-Math.hypot(43-d*q.x,q.z);
-        if(r.kind==='goalKick') merit=space-Math.abs(29-length)*.65+.22*progress;
+        if(r.kind==='goalKick') merit=space-Math.abs(14+20*ability(p,'kicking')-length)*.65+.22*progress;
         if(r.kind==='kickoff') merit=-length+space*.3;
         if(merit>score) {
           score=merit;
