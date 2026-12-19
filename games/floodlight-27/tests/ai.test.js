@@ -9,7 +9,7 @@ function situation(level=3) {
     const team = id<11 ? 0 : 1, slot = id%11, dir = team ? -1 : 1;
     const x = dir*[-49,-25,-25,-25,-25,-10,-10,-10,-3,-3,-3][slot];
     const z = dir*[0,-24,-8,8,24,-16,0,16,-20,0,20][slot];
-    return {id,team,slot,x,z,angle:team?Math.PI:0,baseX:x,baseZ:z,vx:0,vz:0,stamina:1,cooldown:0,
+    return {id,team,slot,x,z,rating:78,angle:team?Math.PI:0,baseX:x,baseZ:z,vx:0,vz:0,stamina:1,cooldown:0,
       role:slot===0?'GK':slot<5?'DF':slot<8?'MF':'FW'};
   });
   const m = {
@@ -44,6 +44,20 @@ test('each higher level reacts sooner and aims a close finish more precisely',()
     m.time+=1/60;
     m.ai.update();
     assert.equal(m.ai.input(striker).action,null,'do not repeat a one-shot command');
+  }
+});
+
+test('an advanced striker can chip a rushing keeper but shoots when the keeper stays back',()=>{
+  for (const level of [3,5]) for (const rush of [false,true]) {
+    const m=situation(level), striker=m.players[20], keeper=m.players[0];
+    m.ball.x=striker.x=-43;
+    keeper.x=rush ? -45 : -51;
+    m.ai.update();
+    m.time=.3;
+    m.ai.update();
+    const cmd=m.ai.input(striker);
+    assert.equal(cmd.action,level===5 && rush ? 'chip' : 'shoot');
+    assert.ok(cmd.aimX<0);
   }
 });
 
@@ -188,5 +202,122 @@ test('keepers close down a central breakaway in either half',()=>{
     m.time=.2;
     m.ai.update();
     assert.equal(m.ai.input(keeper).action,'tackle');
+  }
+});
+
+// Keep the same overall, opposition, tactics and RNG. Change one skill at a time.
+test('vision reveals a run beyond the shorter passing options',()=>{
+  for(const vision of [40,95]) {
+    const m=situation(), passer=m.players[17], runner=m.players[20];
+    for(const p of m.players) p.red=![0,11,17,20].includes(p.id);
+    Object.assign(passer,{x:0,attributes:{vision}});
+    Object.assign(runner,{x:-27,vx:-5});
+    Object.assign(m.ball,{owner:17,last:17,x:0});
+    m.ai.update();
+    m.time=2;
+    m.ai.update();
+    const cmd=m.ai.input(passer);
+    if(vision===95) {
+      assert.equal(cmd.target,runner.id);
+      assert.equal(cmd.action,'lob');
+    } else assert.equal(cmd.target,undefined);
+  }
+});
+
+test('positioning lets a runner stay closer to the last defender without running offside',()=>{
+  const m=situation(), striker=m.players[20];
+  m.players[17].x=-29;
+  Object.assign(m.ball,{owner:17,last:17,x:-29});
+  for(const positioning of [25,95]) {
+    striker.attributes={positioning};
+    striker.x=-39;
+    m.time++;
+    m.ai.update();
+    assert.equal(m.ai.input(striker).x<0,positioning===95);
+    striker.x=-40;
+    m.time++;
+    m.ai.update();
+    assert.ok(m.ai.input(striker).x>0);
+  }
+});
+
+test('reactions affect first-time decisions while long shots affect shooting distance',()=>{
+  function attempt(attributes,x,time) {
+    const m=situation(), p=m.players[20];
+    for(const q of m.players) q.red=![0,11,20].includes(q.id);
+    p.attributes=attributes;
+    p.x=m.ball.x=x;
+    m.ai.update();
+    m.time=time;
+    m.ai.update();
+    return m.ai.input(p).action;
+  }
+  assert.equal(attempt({reactions:95},-42,.2),'shoot');
+  assert.notEqual(attempt({reactions:30},-42,.2),'shoot');
+  assert.equal(attempt({reactions:30},-42,.3),'shoot');
+  assert.equal(attempt({longShots:95},-34,2),'shoot');
+  assert.notEqual(attempt({longShots:30},-34,2),'shoot');
+});
+
+test('a more aware centre-back tracks a runner before they enter the passing lane',()=>{
+  for(const defensiveAwareness of [25,95]) {
+    const m=situation(), marker=m.players[13];
+    for(const p of m.players) p.red=![0,8,9,11,13,20].includes(p.id);
+    Object.assign(marker,{x:16,z:6.2,attributes:{defensiveAwareness}});
+    Object.assign(m.players[8],{x:16,z:19,vz:2});
+    m.players[9].x=0;
+    Object.assign(m.ball,{owner:9,last:9,x:0});
+    m.ai.update();
+    assert.equal(m.ai.input(marker).z>.5,defensiveAwareness===95);
+  }
+});
+
+test('the better interceptor steps forward to a loose pass and the other defender covers',()=>{
+  for(const first of [13,14]) {
+    const m=situation();
+    for(const p of m.players) p.red=![0,9,11,13,14].includes(p.id);
+    for(const id of [13,14]) {
+      Object.assign(m.players[id],{x:8,z:id===13 ? 4 : -4,attributes:{interceptions:id===first ? 95 : 35}});
+    }
+    Object.assign(m.ball,{x:0,vx:9,last:9,owner:null});
+    m.ai.update();
+    for(const id of [13,14]) assert.equal(m.ai.input(m.players[id]).x<0,id===first);
+  }
+});
+
+test('aggression changes willingness to tackle without overriding protection of a held ball',()=>{
+  for(const aggression of [25,95]) {
+    const m=situation(), defender=m.players[20], owner=m.players[9];
+    m.rng=()=>.7;
+    Object.assign(defender,{x:1.4,attributes:{aggression}});
+    owner.x=0;
+    Object.assign(m.ball,{owner:9,last:9,x:0});
+    m.ai.update();
+    assert.equal(m.ai.input(defender).action==='tackle',aggression===95);
+    owner.held=true;
+    m.time=1;
+    m.ai.update();
+    assert.equal(m.ai.input(defender).action,null);
+  }
+});
+
+test('the keeper chooses a distribution distance they can reach from hand or a goal kick',()=>{
+  for(const kicking of [35,95]) {
+    const m=situation(), keeper=m.players[11];
+    for(const p of m.players) p.red=![0,11,13,17].includes(p.id);
+    keeper.attributes={kicking};
+    keeper.held=true;
+    Object.assign(m.players[13],{x:keeper.x-20,z:0});
+    Object.assign(m.players[17],{x:keeper.x-48,z:0});
+    Object.assign(m.ball,{owner:11,last:11,x:keeper.x});
+    m.ai.update();
+    m.time=1.2;
+    m.ai.update();
+    assert.equal(m.ai.input(keeper).target,kicking===95 ? 17 : 13);
+    keeper.held=false;
+    m.players[17].x=keeper.x-33;
+    m.phase='restart';
+    m.restart={team:1,kind:'goalKick',taker:keeper.id,elapsed:2};
+    assert.equal(m.ai.input(keeper).target,kicking===95 ? 17 : 13);
   }
 });

@@ -2,10 +2,14 @@
 (() => {
   'use strict';
   const F=globalThis.FL??={};
+  if (typeof module!=='undefined' && module.exports) require('./ratings.js');
 
   // Sprint reserves use real seconds. Endurance uses the fraction of a match
   // played, so the same work rate costs the same in a 3- or 10-minute game.
   const resumeEnergy=.32, recoveryDelay=.38, slowdown=.72;
+  // A full reserve adds three seconds of work, or one extra stamina point
+  // at 75 endurance in a five-minute match.
+  const reserveCost=3;
 
   function reset(p) {
     p.stamina=p.sprintEnergy=1;
@@ -25,7 +29,7 @@
     p.sprintFade=p.boostUntil=0;
     const recover=Math.max(0,seconds-p.sprintDelay);
     p.sprintDelay=Math.max(0,p.sprintDelay-seconds);
-    const rate=(.32-.13*effort)*(.65+.35*p.stamina);
+    const rate=(.32-.13*effort)*(.65+.35*p.stamina)*(.76+.32*F.ability(p,'stamina'));
     p.sprintEnergy=Math.min(1,p.sprintEnergy+recover*rate);
     if (p.sprintEnergy>=resumeEnergy) p.exhausted=false;
   }
@@ -33,6 +37,11 @@
   // Returns how much of the extra sprint pace remains this frame. A player
   // who runs out coasts to a jog. Holding sprint cannot cycle the reserve.
   function run(p,m,input,effort,dt) {
+    // Endurance is a fixed skill. The two live meters are fractions left in
+    // this match. At 75 endurance a fresh sprint lasts about six seconds.
+    const endurance=F.ability(p,'stamina');
+    const energyBefore=p.sprintEnergy;
+    let sprintTime=0;
     const wantsSprint=input.sprint && effort>.4 && !p.shield && !p.strafe && !p.held;
     if (!wantsSprint) {
       rest(p,dt,effort);
@@ -48,7 +57,9 @@
       }
       p.sprinting=true;
       p.sprintDelay=recoveryDelay;
-      p.sprintEnergy=Math.max(0,p.sprintEnergy-dt/(4.2+1.8*p.stamina));
+      const duration=(4.2+1.8*p.stamina)*(.85+.2*endurance);
+      sprintTime=Math.min(dt,p.sprintEnergy*duration);
+      p.sprintEnergy=Math.max(0,p.sprintEnergy-dt/duration);
       if (p.sprintEnergy===0) {
         p.exhausted=true;
         p.sprinting=false;
@@ -56,8 +67,12 @@
         p.boostUntil=0;
       }
     }
-    const load=p.sprinting ? 1.44 : effort*(p.controlled ? .69 : .24);
-    p.stamina=Math.max(0,p.stamina-load*dt/(60*m.minutes));
+    // Charge only energy actually spent, including bursts and the last
+    // partial step. Recharging the reserve never refunds match stamina.
+    const spent=Math.max(0,energyBefore-p.sprintEnergy);
+    const movement=effort*(p.controlled ? .69 : .24)*(dt-sprintTime);
+    const work=movement+1.44*sprintTime+reserveCost*spent;
+    p.stamina=Math.max(0,p.stamina-work*(1.45-.6*endurance)/(60*m.minutes));
     return p.sprinting ? 1 : p.sprintFade;
   }
 
@@ -81,7 +96,7 @@
     p.duelTime = Math.max(0,p.duelTime-dt);
     if (!p.duelTime) p.duelPose = '';
     p.pressureTime = Math.max(0,p.pressureTime-dt);
-    if (!p.pressureTime) p.balance = Math.min(1,p.balance+dt*.8);
+    if (!p.pressureTime) p.balance = Math.min(1,p.balance+dt*(.5+.4*F.ability(p,'balance')));
   }
   function speed(p) {
     return 1-(1-p.balance)*.19-(p.duelPose==='stumble' ? .3*p.duelTime/poseDuration : 0);
@@ -127,8 +142,10 @@
       const closing=x*(p.vx-owner.vx)+z*(p.vz-owner.vz);
       if (Math.abs(behind)>.72 || closing < -2) continue;
       const leverage=(1-.55*Math.abs(behind))*clamp((1.28-gap)/.32,0,1);
-      const power=leverage*clamp(1+(p.rating-owner.rating)*.005+
-        (p.stamina-owner.stamina)*.2+(p.sprintEnergy-owner.sprintEnergy)*.12,.7,1.3);
+      const muscle=F.ability(p,'strength')-F.ability(owner,'strength');
+      const pressure=F.ability(p,'aggression')-F.ability(owner,'balance');
+      const power=leverage*clamp(1+muscle*.46+pressure*.29+
+        (p.stamina-owner.stamina)*.2+(p.sprintEnergy-owner.sprintEnergy)*.12,.55,1.45);
       if (power>strength) {
         rival=p;
         nx=x;
@@ -162,7 +179,7 @@
     m.releasedAt=m.time;
     if (m.queued?.id===owner.id) m.queued=null;
   }
-  F.Duels={poseDuration,fresh,tick,speed,jostle,stumble,blocked};
+  F.Duels={poseDuration,fresh,tick,speed,jostle,stumble,blocked,pose};
 })();
 
 (() => {
@@ -238,9 +255,22 @@
     if (input.aimX || input.aimZ) return normal(input.aimX || 0, input.aimZ || 0, angle);
     return normal(input.x || 0, input.z || 0, angle);
   }
+  // Angular spread in radians. Pressure increases error, especially for a
+  // player with low composure. Roll once at contact, never in mid-flight.
+  function spread(m,p,accuracy,base,pressure) {
+    if (!m.restart) {
+      for (const q of m.players) {
+        if (q.red || q.team===p.team) continue;
+        pressure = Math.max(pressure,1-distance(q,m.ball)/4);
+      }
+    }
+    const nerves = pressure*(1-F.ability(p,'composure'));
+    return base*(.1+1.08*(1-accuracy)+.8*nerves)*(1.5-.5*p.stamina);
+  }
   function player(member, team, slot) {
     return F.Fitness.reset({
-      ...member, ...F.Duels.fresh(), id:team*11+slot, team, slot, yellow:0, red:false,
+      ...member, attributes:{...member.attributes}, assignedPosition:member.position, callForPass:0,
+      ...F.Duels.fresh(), id:team*11+slot, team, slot, yellow:0, red:false,
       action:'', anim:0, duration:0, travel:0, held:false, side:1, cooldown:0, skillTime:0
     });
   }
@@ -319,11 +349,13 @@
       }
       this.subs[team]++;
       this.bench[team].splice(benchIndex, 1);
-      // A replacement assumes the position on the pitch, including the goalkeeper's duties.
+      // Natural position and ability belong to the incoming player. Keep the
+      // slot, assigned position and duties, even when replacing a keeper.
       const oldName = p.name, role = p.role;
-      Object.assign(p, replacement, F.Duels.fresh(),
-        {role, yellow:0, travel:0, cooldown:0, skillTime:0, action:'', anim:0});
+      Object.assign(p, replacement, {attributes:{...replacement.attributes}}, F.Duels.fresh(),
+        {role, yellow:0, travel:0, cooldown:0, skillTime:0, action:'', anim:0, callForPass:0});
       F.Fitness.reset(p);
+      this.rules.refreshTaker(team);
       // A CPU change must not hide the referee's explanation of the stoppage.
       if (!team || !this.notice) this.say(replacement.name + ' on for ' + oldName);
       return true;
@@ -379,13 +411,25 @@
       const assisted = !input.aimX && !input.aimZ;
       let [ax,az] = aim(input, p.angle);
       let speed, vertical, target = null, curl = 0, correction = 0;
+      let accuracy, pressure = 0;
+      const bend = .4+.8*F.ability(p,'curve');
       if (clear) {
         // Get the ball away from danger. A clearance needn't have a receiver.
         [ax,az] = normal(dir*Math.max(.37,dir*(input.x || 0)),input.z || 0,p.angle);
         speed = 19 + 7*power;
         vertical = 8 + 5*power;
+        accuracy = F.ability(p,'longPassing');
       } else if (shot) {
         const dx = Math.max(.8, 52.5-dir*b.x);
+        const range = length(dx,b.z);
+        const far = unit((range-15)/10);
+        // Blend the two shooting skills across the edge of the box, with
+        // special techniques replacing open-play finishing when applicable.
+        accuracy = penalty ? F.ability(p,'penalties') :
+          r?.kind==='free' ? F.ability(p,'freeKicks') :
+          b.y>.35 ? F.ability(p,'volleys') :
+          (1-far)*F.ability(p,'finishing')+far*F.ability(p,'longShots');
+        pressure = penalty ? 1 : .6*unit((20-range)/12);
         const side = Math.sign(input.z || -b.z || (this.rng()-.5));
         // Movement-only shots aim for a side of the goal. A deliberate set-piece
         // direction is always honoured, including wide and high attempts.
@@ -399,16 +443,16 @@
         speed = kind === 'chip' ? clamp(distanceToLine / (1.62-.43*power),5,22)
           : powerShot ? 22+17*power : finesse ? 16+11*power
           : (17+16*power) * (header ? .72 : 1);
+        if (kind!=='chip' && !header) speed *= .79+.28*F.ability(p,'shotPower');
         const flight = Math.min(1.9,-Math.log(Math.max(.1,1-drag*distanceToLine/speed))/drag);
         const height = .12 + lift*2.48 + (!r && finesse ? .38 : 0);
         vertical = (height-b.y) / Math.max(.13,flight) + .5*gravity*flight;
         vertical = clamp(vertical,-6,13.5);
-        curl = r?.kind === 'free' ? clamp(-az*.6,-.21,.21) : 0;
-        if (finesse || flair) {
-          const bend = Math.sign(az || side) * dir;
-          curl = bend * (finesse ? .54 : -.38);
-          correction = bendOffset(curl,flight);
-        }
+        // Spin is relative to the attacking direction, so changing ends
+        // rotates the complete trajectory, including its bend.
+        if (finesse || flair) curl = Math.sign(az || side)*dir*(finesse ? .54 : -.38)*bend;
+        else if (r?.kind==='free') curl = clamp(-az*dir*.6,-.21,.21)*bend;
+        if (curl) correction = bendOffset(curl,flight);
       } else {
         const high = kind === 'long' || kind === 'lob' || throwing;
         const deep = kind === 'through' || kind === 'lob';
@@ -428,14 +472,21 @@
             range = clamp(d,2,throwing ? 28 : high ? 58 : 35);
           } else target = null;
         }
+        const cross = r?.kind==='corner' || high && !throwing && !r && Math.abs(b.z)>12 && b.x*dir>20;
+        const punt = p.role==='GK' && (r?.kind==='goalKick' || high && !throwing);
+        const longPass = high && !throwing || range>22;
+        const technique = punt ? 'kicking' : cross ? 'crossing' : longPass ? 'longPassing' : 'shortPassing';
+        accuracy = F.ability(p,technique);
+        if (deep) accuracy = .65*accuracy+.35*F.ability(p,'vision');
         if (high) {
           const h = Math.min(9, .8 + range*(kind === 'lob' ? .16 : .1)) * (.67+.72*lift)
             * (driven ? .48 : loft ? 1.56 : 1);
           vertical = Math.sqrt(2*gravity*h);
           const flight = (vertical + Math.sqrt(vertical**2 + 2*gravity*(b.y-radius))) / gravity;
           speed = clamp(range*drag/(1-Math.exp(-drag*flight))*(.88+.19*power), 4, throwing ? 21 : driven ? 34 : 30);
+          if (punt && !distribution) speed *= .79+.28*F.ability(p,'kicking');
           if (flair) {
-            curl = -.32 * Math.sign(az || p.side) * dir;
+            curl = -.32 * Math.sign(az || p.side) * dir * bend;
             correction = bendOffset(curl,flight);
           }
         } else {
@@ -445,16 +496,38 @@
           vertical = header ? -1 : flair ? Math.min(3,range*.2) : 0;
         }
       }
+      if (header) accuracy = F.ability(p,'heading');
+      const scatter = powerShot ? .31 : finesse ? .075 : precision ? .01 : shot ? .14 : .07;
+      const deviation = spread(this,p,accuracy,scatter,pressure);
       if (this.rules.kick(p,header ? 'header' : kind) === false) return;
       if (!clear) this.stats[p.team][shot ? 'shots' : 'passes']++;
-      const scatter = powerShot ? .31 : finesse ? .075 : precision ? .01 : shot ? .14 : .07;
-      const error = (this.rng()-.5) * (1.1-p.rating/100) * scatter * (1.5-.5*p.stamina);
+      const error = (this.rng()-.5)*deviation;
       const angle = Math.atan2(az,ax)+correction+error;
       Object.assign(b,{owner:null,last:p.id,vx:Math.cos(angle)*speed,vz:Math.sin(angle)*speed,
         vy:vertical,curl,target:target?.id ?? null});
       this.releasedAt = this.time;
+      if(r?.wall && shot){
+        // Time the pose to the crossing of the 9.4 m wall. Keep the landing
+        // independent of possession and deflections at the point of impact.
+        const arrival=-Math.log1p(-drag*9.4/speed)/drag;
+        const height=b.y+(vertical-.5*gravity*arrival)*arrival;
+        const facing=Math.atan2(-r.z,dir*52.5-r.x);
+        if(height>.9 && Math.cos(angle+.5*curl*arrival-facing)>.98){
+          for(const id of r.wall){
+            const defender=this.players[id];
+            defender.wallAt=this.time+arrival;
+            defender.wallFacing=defender.angle;
+          }
+        }
+      }
       this.penalty = penalty ? {team:p.team, saveSide:this.saveSide || 0} : null;
       p.angle = angle;
+      // Plant behind the actual delivery, including short corners and
+      // sideways passes. The mark and the shot vector stay fixed.
+      if (r && !throwing) {
+        p.x = b.x - .76*Math.cos(angle);
+        p.z = b.z - .76*Math.sin(angle);
+      }
       p.held = false;
       p.skillTime = 0;
       p.cooldown = .27;
@@ -551,8 +624,12 @@
       const burst = p.sprinting && dribbling && this.time<p.boostUntil;
       const pace = p.shield ? 2.9 : p.strafe ? 3.85 : p.jockey ? 4.6+2.6*sprint :
         burst ? 10.15 : p.controlled ? 6.9 : 5.8+2.6*sprint;
-      let speed = pace * (.78+.25*p.rating/100) * (.79+.21*p.stamina);
-      if (dribbling) speed *= p.held ? .57 : .9;
+      // Separate the first steps from top speed. The pace gap between two
+      // players grows on a sprint and shrinks to a small difference at a jog.
+      const topSpeed = F.ability(p,'sprintSpeed');
+      const agility = F.ability(p,'agility');
+      let speed = pace * (1+(topSpeed-.75)*(.08+.24*sprint)) * (.79+.21*p.stamina);
+      if (dribbling) speed *= p.held ? .57 : .77+.17*F.ability(p,'dribbling');
       speed *= F.Duels.speed(p);
       if (sliding) {
         x = Math.cos(p.angle);
@@ -571,12 +648,20 @@
       const response = sliding || p.skillTime > 0 || burst ? 53 : !outfield ? 27 :
         p.controlled || p.jockey || p.strafe ? 38 : braking ? 34 :
         sprint && length(p.vx,p.vz)>5.7 ? 19 : 27;
-      const ratio = Math.min(1, response*dt/(length(dx,dz) || 1));
+      const turning = p.vx*x+p.vz*z < 0;
+      const mobility = sliding || grounded || p.skillTime>0 ? 1 :
+        turning || braking ? .7+.4*agility : .64+.48*F.ability(p,'acceleration');
+      const ratio = Math.min(1, response*mobility*dt/(length(dx,dz) || 1));
       p.vx += dx*ratio;
       p.vz += dz*ratio;
       if (!sliding && p.skillTime <= 0 && !['kick','throw','head','dive','fall','smother'].includes(p.action)) {
         let facing = length(x,z) > .08 ? Math.atan2(z,x)
           : dribbling ? p.angle : Math.atan2(b.z-p.z,b.x-p.x);
+        // Open up to receive when settling into a pocket. A runner at full
+        // speed still faces the direction of travel.
+        if (p.callForPass>0 && !dribbling && length(p.vx,p.vz)<2.5) {
+          facing = Math.atan2(b.z-p.z,b.x-p.x);
+        }
         if (p.jockey) facing = Math.atan2(b.z-p.z,b.x-p.x);
         if (p.strafe) facing = Math.atan2(-p.z,52.5*this.dir(p.team)-p.x);
         if (input.disguise && b.owner===null && outfield) facing = this.dir(p.team)>0 ? 0 : Math.PI;
@@ -592,7 +677,8 @@
           }
         }
         const delta = facing-p.angle;
-        const turn = p.controlled || p.jockey || p.shield ? .31 : outfield && p.sprinting ? .16 : .21;
+        const turn = (p.controlled || p.jockey || p.shield ? .31 : outfield && p.sprinting ? .16 : .21)
+          * (.64+.48*agility);
         p.angle += clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-turn,turn);
       }
       p.x += p.vx*dt;
@@ -659,15 +745,22 @@
       action(p,slide ? 'slide' : 'tackle',slide ? .75 : .4);
       if (gap > reach) return;
       const hidden = owner.skillTime > .04 || (owner.shield && behind>-.3);
-      const skill = (p.rating-owner.rating)*.004;
+      const technique = F.ability(p,slide?'slidingTackle':'standingTackle');
+      const protection = F.ability(owner,owner.shield?'strength':'dribbling');
+      const skill = (technique-protection)*.43 + (p.stamina-owner.stamina)*.10;
       const risk = (slide ? .27 : .065) + Math.max(0,behind)*(slide ? .44 : .18) +
-        (hidden ? .13 : 0) + (cmd.hard ? .15 : 0) - (p.jockey && !slide ? .03 : 0);
+        (hidden ? .13 : 0) + (cmd.hard ? .15 : 0) - (p.jockey && !slide ? .03 : 0)
+        + (.75-technique)*(slide ? .24 : .12);
       const late = this.rng() < risk;
       if (late) {
         const severity = unit((slide ? .31 : .05)+Math.max(0,behind)*.34+
           this.rng()*(slide ? .4 : .28)+(cmd.hard ? .17 : 0));
         const stopped = this.rules.foul(p,owner,severity);
-        if (!stopped && severity > .36) action(p,'fall',.5);
+        if (!stopped) {
+          // Keep the carrier on their feet and in control during advantage.
+          F.Duels.pose(owner,'brace',-dx,-dz);
+          if (severity > .36 && !slide) action(p,'fall',.5);
+        }
         return;
       }
       if (F.Duels.blocked(p,owner,b,reach)) return;
@@ -697,6 +790,7 @@
       const close = p.shield || p.controlled || p.strafe;
       const stride = Math.sin(p.travel*3.5);
       let foot = p.held ? .35 : close ? .4 + (.012+.007*stride)*speed : .48 + (.035+.016*stride)*speed;
+      if (!p.held) foot += (.75-F.ability(p,'dribbling'))*.026*speed;
       let offset = p.held ? 0 : .09*Math.sin(p.travel*1.75);
       const frames = p.skillTime>0 && !p.skillReleased && techniques[p.action];
       let release = false;
@@ -797,9 +891,17 @@
         if ((p.action === 'head' || p.action === 'kick') && p.cooldown>0) continue;
         if (p.role === 'GK' && this.keeper.contact(p)) return;
         if (p.action === 'dive' || p.action === 'fall' || p.action === 'slide') continue;
-        const reach = b.y > 1.25 ? .72 : speed > 19 ? .64 : .93;
+        // A defender reads the lane, a receiver cushions the delivery. Only
+        // players actually close enough can contest it, even at rating 100.
+        const intercept = this.players[b.last]?.team!==p.team;
+        const read = F.ability(p,intercept?'interceptions':'ballControl');
+        const reaction = F.ability(p,'reactions');
+        const reach = (b.y > 1.25 ? .72 : speed > 19 ? .64 : .93)
+          + .24*(read-.75) + .12*(reaction-.75);
         const d = distance(p,b);
-        if (d <= reach && d < best && b.y <= 2.04) { best = d; winner = p; }
+        if (d > reach || b.y > 1.68+.52*F.ability(p,'jumping')) continue;
+        const contest = d-.09*reaction-.08*read;
+        if (contest < best) { best = contest; winner = p; }
       }
       if (!winner) return;
       const p = winner, cmd = inputs[p.id];
@@ -810,8 +912,8 @@
         const header = kicks.has(queue?.action) ? queue :
           {action:p.x*this.dir(p.team)>34 ? 'shoot' : 'short',power:.54};
         this.kick(p,header,true);
-      } else if (!targeted && (speed > 19 || b.y > 1.35)) {
-        if (b.y>.93 && b.y<1.53 && best>.44 && p.role!=='GK' && this.rng()<.13) {
+      } else if (speed > (targeted ? 19 : 13)+8*F.ability(p,'ballControl') || !targeted && b.y > 1.35) {
+        if (b.y>.93 && b.y<1.53 && distance(p,b)>.44 && p.role!=='GK' && this.rng()<.13) {
           this.rules.handball(p,false);
           return;
         }
@@ -956,7 +1058,10 @@
       for (const p of this.players) {
         if (p.red) continue;
         const manual = p.id === selected && p.role !== 'GK';
-        let cmd = manual ? input : this.ai.input(p);
+        // Hold the defensive line through takeoff and landing. Otherwise
+        // the regular marking plan pulls the wall apart in mid-air.
+        const blocking=p.wallAt!=null && this.time<p.wallAt+.21 && b.owner===null;
+        let cmd = manual ? input : blocking ? {x:0,z:0} : this.ai.input(p);
         if (manual && b.owner===null && cmd.disguise) {
           // Retain the requested exit before the receiver assist steers onto the pass.
           cmd={...cmd, receiveX:cmd.x || 0, receiveZ:cmd.z || 0};
@@ -971,11 +1076,11 @@
         const homeKeeper = p.team===0 && p.role==='GK';
         if (homeKeeper) cmd = this.keeper.command(p,input,cmd);
         else if (this.penalty && p.role === 'GK' && this.penalty.team !== p.team) {
-          cmd = {x:0,z:this.penalty.saveSide,sprint:true};
+          cmd = this.keeper.defendPenalty(p);
         }
         inputs[p.id] = cmd;
         this.move(p,cmd);
-        if (homeKeeper) this.keeper.afterMove(p,input);
+        if (p.role==='GK') this.keeper.afterMove(p,input);
       }
       this.separate();
       const owner = this.players[b.owner];
@@ -1012,7 +1117,7 @@
       if (this.phase !== 'play' && this.phase !== 'restart') return;
       this.time += dt;
       this.expiry();
-      const was = this.phase, b = this.ball;
+      const was = this.phase, b = this.ball, owner = b.owner;
       this.prevBall.x=b.x;
       this.prevBall.y=b.y;
       this.prevBall.z=b.z;
@@ -1020,6 +1125,8 @@
       if (was === 'restart') this.setPiece(input);
       else this.play(input);
       this.rules.step(dt);
+      // Retire the old invitation before rendering a kick or a turnover.
+      if (owner!==null && (b.owner!==owner || this.phase!=='play')) this.ai.attack.reset();
     }
   }
   Object.assign(F,{Match,styles,teamStyles});

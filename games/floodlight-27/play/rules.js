@@ -9,6 +9,19 @@
   const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
   const nearest = (list, x, z) => list.reduce((a,b) => distance(a,x,z) <= distance(b,x,z) ? a : b);
   const place = (p,x,z) => { p.x = x; p.z = z; };
+  // Pick from the players still on the pitch. A tired specialist can yield
+  // to a fresh substitute, and a sent-off specialist is never eligible.
+  function specialist(field, kind, distanceToGoal) {
+    let technique, supporting = 'curve';
+    if (kind === 'penalty') {
+      technique = 'penalties';
+      supporting = 'composure';
+    } else if (kind === 'corner') technique = 'crossing';
+    else if (kind === 'free' && distanceToGoal<=35) technique = 'freeKicks';
+    else return;
+    const score = p => (.8*F.ability(p,technique)+.2*F.ability(p,supporting))*(.9+.1*p.stamina);
+    return field.reduce((best,p) => score(p)>score(best) ? p : best);
+  }
 
   // Only reposition a player who is inside a prohibited radius. Choose an
   // inward fallback along a touchline rather than placing anyone out of play.
@@ -41,6 +54,7 @@
         if (p.team !== team && distance(p,0,0) < 9.15) p.x = d * 9.4;
       }
       place(nearest(allies, 0, 0), -d * 4.6, d * 2.4);
+      facing = Math.atan2(d * 2.4,-d * 4.6);
     } else if (kind === 'penalty') {
       // Both teams line up outside the box, arc and penalty mark.
       if (keeper) place(keeper, d * X, 0);
@@ -86,6 +100,7 @@
       // Put blockers across the near-post line and leave the far side to the keeper.
       if (distanceToGoal > 11 && distanceToGoal < 35) {
         const wall = rivals.slice().sort((a,b) => distance(a,x,z) - distance(b,x,z)).slice(0,4);
+        r.wall = wall.map(p => p.id);
         for (const [i,p] of wall.entries()) {
           const offset = (i - 1.5) * .72;
           place(p, clamp(x + 9.4 * Math.cos(angle) - offset * Math.sin(angle),-52.25,52.25),
@@ -128,8 +143,11 @@
       this.penalty = null;
     }
 
-    restart(kind, team, x = 0, z = 0, reason = '') {
+    restart(kind, team, x = 0, z = 0, reason = '', incident) {
       const m = this.m;
+      // The broadcast needs the last live positions before cards remove
+      // players and the referee sets up the new formation.
+      if (kind !== 'kickoff') this.onStop?.(kind,reason,incident);
       this.clear();
       const sanctions = this.cards();
       if (m.abandoned) return;
@@ -158,14 +176,14 @@
 
       const taking = m.players.filter(p => p.team === team && !p.red);
       const field = taking.filter(p => p.role !== 'GK');
-      let taker;
+      let taker = specialist(field,kind,Math.hypot(d*X-x,z));
       if (kind === 'goalKick' || (kind === 'drop' && box(x,z,d))) taker = taking.find(p => p.role === 'GK');
-      if (kind === 'penalty' || kind === 'kickoff') taker = field.find(p => p.slot === 9);
-      if (kind === 'corner') taker = field.find(p => p.slot === (d*z > 0 ? 7 : 5));
+      if (kind === 'kickoff') taker = field.find(p => p.slot === 9);
       if (!taker) taker = nearest(field,x,z);
 
       for (const p of m.players) {
-        Object.assign(p,{vx:0,vz:0,cooldown:0,anim:0,skillTime:0,action:'',held:false});
+        Object.assign(p,{vx:0,vz:0,cooldown:0,anim:0,skillTime:0,action:'',held:false,
+          wallAt:null,wallFacing:null});
       }
       m.callUntil = 0;
       m.caller = null;
@@ -179,6 +197,20 @@
       setPositions(m,m.restart,taker);
       m.say([reason,sanctions].filter(Boolean).join(' · '), 2.5);
       return m.restart;
+    }
+
+    // A substitution can remove the taker or introduce a better one. Trade
+    // places without resetting the user's aim, the timer or the stoppage.
+    refreshTaker(team) {
+      const m = this.m, r = m.restart;
+      if (r?.team !== team) return;
+      const field = m.players.filter(p => p.team===team && !p.red && p.role!=='GK');
+      const next = specialist(field,r.kind,Math.hypot(m.dir(team)*X-r.x,r.z));
+      if (!next || next.id===r.taker) return;
+      const former = m.players[r.taker];
+      for (const key of ['x','z','angle']) [former[key],next[key]] = [next[key],former[key]];
+      r.taker = next.id;
+      if (team===0) m.selected = next.id;
     }
 
     // The offside snapshot is taken at the pass, and enforced at involvement.
@@ -203,7 +235,7 @@
     flag(p) {
       const stats = this.m.stats[p.team];
       stats.offsides = (stats.offsides || 0) + 1;
-      this.restart('indirect', 1-p.team,p.x,p.z,'Offside');
+      this.restart('indirect', 1-p.team,p.x,p.z,'Offside',{offender:p.id});
       return false;
     }
 
@@ -250,14 +282,14 @@
           this.direct.team = p.team;
         } else if (this.direct.id !== p.id) this.direct = null;
         else if (this.direct.kind !== 'drop') {
-          this.restart('indirect', 1-p.team, p.x,p.z, 'Double touch');
+          this.restart('indirect', 1-p.team, p.x,p.z, 'Double touch',{offender:p.id});
           return false;
         }
       }
       if (this.offside.has(p.id)) return this.flag(p);
       if (kind === 'catch' && !this.canHandle(p)) {
         if (p.role === 'GK' && box(b.x,b.z,m.dir(p.team))) {
-          this.restart('indirect',1-p.team,b.x,b.z,'Illegal handling');
+          this.restart('indirect',1-p.team,b.x,b.z,'Illegal handling',{offender:p.id});
         } else this.handball(p,true);
         return false;
       }
@@ -304,7 +336,7 @@
           // replace that player with a specialist at this stoppage.
           const cover = remaining.find(p => p.role === 'DF') || remaining[0];
           player.slot = cover.slot;
-          Object.assign(cover,{role:'GK',slot:0,baseX:-49*m.dir(cover.team),baseZ:0});
+          Object.assign(cover,{role:'GK',assignedPosition:'GK',slot:0,baseX:-49*m.dir(cover.team),baseZ:0});
           place(cover,cover.baseX,0);
         }
       }
@@ -322,7 +354,7 @@
       const prevented = t > 0 && t < 1 && Math.abs(b.z + b.vz*t) < GOAL && b.y + b.vy*t - 4.905*t*t < BAR;
       if (prevented) this.pending.push({player:p,red:deliberate || !penalty});
       m.stats[p.team].fouls++;
-      this.restart(penalty ? 'penalty' : 'free', 1-p.team,b.x,b.z, 'Handball');
+      this.restart(penalty ? 'penalty' : 'free', 1-p.team,b.x,b.z, 'Handball',{offender:p.id});
       return true;
     }
 
@@ -345,7 +377,8 @@
         m.say('Advantage',1.5);
         return false;
       }
-      this.restart(penalty ? 'penalty' : 'free',team,x,z,'Foul');
+      this.restart(penalty ? 'penalty' : 'free',team,x,z,'Foul',
+        {offender:offender.id,victim:victim.id,severity});
       return true;
     }
     recall() {
@@ -378,6 +411,7 @@
         this.restart('throw',1-last.team,x,b.z,'Throw-in');
       } else if (goal && (!this.direct || (this.direct.team === attack &&
           !['throw','indirect','drop'].includes(this.direct.kind)))) {
+        this.onStop?.('goal');
         this.cards();
         if (m.abandoned) return true;
         this.clear();
@@ -412,6 +446,7 @@
 
     endHalf() {
       const m = this.m;
+      if (m.phase !== 'goal') this.onStop?.(m.half === 1 ? 'halftime' : 'fulltime');
       this.clear();
       this.cards();
       if (m.abandoned) return;

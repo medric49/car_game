@@ -85,3 +85,93 @@ test('the keeper holds a smothered ball through recovery and makes contact on di
     assert.ok(nearest(action==='punt'?boots:gloves,{x,y,z:0})<.14,action);
   }
 });
+
+test('a set piece plants the standing foot and swings through into the live kick',()=>{
+  const ball={x:.76,y:.11,z:0};
+  const m={...scene,phase:'restart',restart:{kind:'free',taker:player.id},ball};
+  let distance=Infinity;
+  for(const swing of [0,.25,.5,.75,1]){
+    const {boots}=pose({anim:0,windup:1,swing},m);
+    const support=boots.filter(v=>v[2]<0), strike=boots.filter(v=>v[2]>0);
+    assert.ok(Math.min(...support.map(v=>v[1]))<.03);
+    if(!swing) assert.ok(strike.every(([x,y])=>x<-.5 && y>.25));
+    const next=nearest(strike,ball);
+    assert.ok(next<distance);
+    distance=next;
+  }
+  assert.ok(distance>.075 && distance<.14);
+  assert.deepEqual(pose({anim:0,windup:1,swing:1},m).points,
+    pose({action:'kick',anim:1},{...scene,ball}).points);
+});
+
+test('a wall loads, jumps at the ball crossing and lands once even on a headed block',()=>{
+  for(const [kind,team,power] of [['free',0,.42],['indirect',1,.85]]){
+    const m=new FL.Match({home:FL.teams[0],away:FL.teams[1],seed:3});
+    const dir=m.dir(team);
+    const r=m.rules.restart(kind,team,dir*27,0);
+    m.kick(m.players[r.taker],{action:'shoot',power,lift:.7,aimX:dir});
+    const wall=m.players.filter(p=>p.wallAt!==null);
+    assert.equal(wall.length,4);
+    assert.ok(wall.every(p=>p.team!==team && p.role!=='GK'));
+    // Measure the actual crossing using live ball physics without a deflection.
+    while(Math.hypot(m.ball.x-r.x,m.ball.z-r.z)<9.4 && m.time<1){
+      m.freeBall();
+      m.time+=1/60;
+    }
+    const floor=(p,time)=>Math.min(...pose(p,{...m,time}).boots.map(v=>v[1]));
+    const top=time=>Math.max(...pose(wall[0],{...m,time}).points.map(v=>v[1]));
+    if(wall[0].wallAt>.32) assert.ok(top(wall[0].wallAt-.305)<top(0)-.05);
+    for(const p of wall){
+      assert.ok(Math.abs(m.time-p.wallAt)<1/60);
+      assert.ok(floor(p,0)<.025 && floor(p,m.time)>.24);
+      assert.ok(floor(p,m.time-.14)<floor(p,m.time)-.045);
+    }
+    m.rules.touch(wall[0],'deflect');
+    assert.equal(m.rules.direct,null);
+    const header={...wall[0],action:'head',duration:.6};
+    assert.ok(floor({...header,anim:.6},m.time)>.24);
+    assert.ok(floor({...header,anim:.3},m.time+.3)<.025);
+    m.rules.restart('throw',team,25,34);
+    assert.ok(wall.every(p=>p.wallAt===null));
+  }
+});
+
+test('low strikes, ground passes and wide deliveries leave the wall on the turf',()=>{
+  const m=new FL.Match({home:FL.teams[0],away:FL.teams[1],seed:3});
+  for(const command of [
+    {action:'shoot',power:1,powerShot:true,lift:0,aimX:1},
+    {action:'short',aimX:1},{action:'long',aimZ:1},{action:'shoot',aimZ:1,lift:.8}
+  ]){
+    const r=m.rules.restart('free',0,27,0);
+    m.kick(m.players[r.taker],command);
+    assert.ok(m.players.every(p=>p.wallAt===null));
+  }
+});
+
+test('both hands follow the throw-in ball from chest height to behind the head',()=>{
+  for(const angle of [-1.2,1.7]) for(const [forward,y] of [[.38,1.22],[.36,1.6],[.31,1.84],[0,1.96],[-.28,1.96]]){
+    const c=Math.cos(angle), s=Math.sin(angle);
+    const ball={x:forward*c,y,z:forward*s};
+    const m={...scene,phase:'restart',restart:{kind:'throw',taker:player.id},ball};
+    const {points}=pose({angle,anim:0,windup:forward>0 ? .01 : 1},m);
+    for(const side of [1,-1]){
+      const surface=points.filter(([x,,z])=>side*(z*c-x*s)>.07);
+      const distance=nearest(surface,ball);
+      assert.ok(distance>.08 && distance<.13);
+    }
+  }
+});
+
+test('a running carrier meets the ball with the leading boot on either stride',()=>{
+  const ball={owner:player.id,x:.57,y:.11,z:0};
+  for(const side of [-1,1]){
+    // Sweep a full stride instead of depending on a particular animation phase.
+    const distances=[];
+    for(let i=0;i<24;i++){
+      const {boots}=pose({vx:5,travel:4.1*i/24},{...scene,ball});
+      distances.push(nearest(boots.filter(v=>v[2]*side>0),ball));
+    }
+    assert.ok(Math.min(...distances)>.06 && Math.min(...distances)<.16);
+    assert.ok(Math.max(...distances)>.35);
+  }
+});

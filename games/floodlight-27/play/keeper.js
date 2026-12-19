@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
+  if (typeof module!=='undefined' && module.exports) require('./ratings.js');
+  const {ability} = F;
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
   const still = {x:0,z:0};
@@ -100,25 +102,11 @@
         return automatic;
       }
       if (p.action==='dive' || p.action==='smother') return still;
-      const penalty = m.penalty?.team===1 ? m.penalty : null;
-      if (!p.cooldown && (penalty ? penalty.saveSide && !penalty.committed : input.keeperDive)) {
-        // Stick directions are already relative to the camera. Penalties
-        // instead use a single committed dive along the goal line.
-        if (penalty) penalty.committed = true;
-        const x = penalty ? 0 : input.keeperX || 0;
-        const z = penalty ? penalty.saveSide : input.keeperZ || 0;
-        const heading = x || z ? Math.atan2(z,x) : Math.atan2(b.z-p.z,b.x-p.x);
-        p.side = Math.abs(z)>=Math.abs(x) ? Math.sign(z)*d : 0;
-        p.angle = heading - p.side*Math.PI/2;
-        p.punch = this.punchUntil>m.time;
-        p.diveHeight = 1.1;
-        this.dive = {x:Math.cos(heading),z:Math.sin(heading)};
-        pose(p,'dive',.68);
-        p.cooldown = .86;
-        p.vx = p.vz = 0;
+      if (m.penalty?.team===1) return this.defendPenalty(p);
+      if (!p.cooldown && input.keeperDive) {
+        this.dive = this.launch(p,input.keeperX || 0,input.keeperZ || 0);
         return still;
       }
-      if (penalty) return still;
       if (input.keeperAuto) return automatic;
       if (input.keeperMove && (input.keeperX || input.keeperZ)) {
         return {x:input.keeperX||0,z:input.keeperZ||0,sprint:input.sprint};
@@ -141,16 +129,42 @@
       return input;
     }
 
+    launch(p,x,z) {
+      const m=this.m, b=m.ball;
+      const heading=x || z ? Math.atan2(z,x) : Math.atan2(b.z-p.z,b.x-p.x);
+      p.side=Math.abs(z)>=Math.abs(x) ? Math.sign(z)*m.dir(p.team) : 0;
+      p.angle=heading-p.side*Math.PI/2;
+      p.punch=p.team===0 && this.punchUntil>m.time;
+      p.diveHeight=1.1;
+      pose(p,'dive',.68);
+      p.cooldown=.86;
+      p.vx=p.vz=0;
+      return {x:Math.cos(heading),z:Math.sin(heading)};
+    }
+
+    // Both keepers commit once, even if they guessed the wrong corner.
+    defendPenalty(p) {
+      const penalty=this.m.penalty;
+      if (!p.cooldown && penalty.saveSide && !penalty.committed) {
+        penalty.committed=true;
+        const dive=this.launch(p,0,penalty.saveSide);
+        if (p.team===0) this.dive=dive;
+        else penalty.dive=dive;
+      }
+      return still;
+    }
+
     // Keep a shuffling goalkeeper facing the attack. A committed dive cannot
     // be redirected by a later stick flick, and its reach fades on landing.
     afterMove(p,input) {
       const m = this.m;
-      if (this.dive && p.action==='dive') {
+      const dive=p.team===0 ? this.dive : m.penalty?.dive;
+      if (dive && p.action==='dive') {
         const t = p.duration-p.anim;
-        const step = Math.max(0,1-t/.4)*8/60;
-        p.x += this.dive.x*step;
-        p.z += this.dive.z*step;
-      } else if (p.action!=='smother' && p.action!=='dive' && m.ball.owner!==p.id &&
+        const step = Math.max(0,1-t/.4)*(5.3+3.6*ability(p,'diving'))/60;
+        p.x += dive.x*step;
+        p.z += dive.z*step;
+      } else if (p.team===0 && p.action!=='smother' && p.action!=='dive' && m.ball.owner!==p.id &&
           (this.override==='move' || this.locked && (!input.sprint || input.jockey))) {
         p.angle = Math.atan2(m.ball.z-p.z,m.ball.x-p.x);
       }
@@ -201,11 +215,12 @@
       b.y = punt ? .65 : high ? 1.8 : .4;
       pose(p,punt?'punt':high?'hurl':'bowl',punt?.64:.54);
       if (punt) {
-        if (input.driven) {
-          b.vy *= .68;
-          b.vx *= 1.24;
-          b.vz *= 1.24;
-        }
+        // Match.kick has solved the arc and aim. A weaker kick travels less
+        // far in that time, even if the keeper picked the right receiver.
+        const pace = (.76+.32*ability(p,'kicking'))*(input.driven ? 1.24 : 1);
+        b.vx *= pace;
+        b.vz *= pace;
+        if (input.driven) b.vy *= .68;
       } else {
         const speed = clamp((high ? 12 : 7)+power*6+range*.22,8,19)*(input.driven?1.28:1);
         b.vx = x*speed;
@@ -218,29 +233,39 @@
 
     contact(p) {
       const m = this.m, b = m.ball;
-      const manual = p.team===0 && this.dive && p.action==='dive';
+      const dive=p.team===0 ? this.dive : m.penalty?.dive;
+      const committed = dive && p.action==='dive';
       if (!m.rules.canHandle(p) || b.y>2.66 || p.action==='fall' ||
-          (p.action==='dive' && !manual)) return false;
+          (p.action==='dive' && !committed)) return false;
       const dir = m.dir(p.team);
       const incoming = -dir*b.vx>6;
-      let reach = incoming ? 1.5+p.rating*.005 : 1.05;
+      const diving = ability(p,'diving'), handling = ability(p,'handling');
+      let reach = incoming ? 1.25+.84*diving : 1.05;
       const punch = p.team===0 && this.punchUntil>m.time;
       const grab = p.team===0 && this.grabUntil>m.time;
       const delta = b.z-p.z;
-      if (manual) {
-        const toward = this.dive.x*(b.x-p.x)+this.dive.z*delta;
+      if (committed) {
+        const toward = dive.x*(b.x-p.x)+dive.z*delta;
         const t = p.duration-p.anim;
-        reach = toward<-.18 ? .4 : .68+1.02*clamp(Math.min(t/.14,(.55-t)/.16),0,1);
+        reach = toward<-.18 ? .4 : .68+(.57+.6*diving)*clamp(Math.min(t/.14,(.55-t)/.16),0,1);
       } else if (m.penalty && m.penalty.team!==p.team) {
-        reach = delta*m.penalty.saveSide>0 ? 2.3 : .65;
+        reach = delta*m.penalty.saveSide>0 ? 1.8+.6*diving : .65;
       } else if (punch || grab) reach = punch ? 1.85 : 1.4;
       else if (p.team===0 && this.locked && incoming) reach = .83;
+      else if (incoming && m.time-m.releasedAt<.3) {
+        // A close strike gives little time to get both hands across. After
+        // 300 ms the keeper has had time to set and can use their full reach.
+        reach -= (1-ability(p,'reflexes'))*.55*(1-(m.time-m.releasedAt)/.3);
+      }
       if (incoming && b.y>1.88) reach -= (b.y-1.88)*.6;
       const range = distance(p,b);
       if (range>reach || (incoming && (b.x-p.x)*dir>.74)) return false;
-      const hard = Math.hypot(b.vx,b.vz)>22;
-      const parry = punch || manual && (hard || range>1) ||
-        incoming && (range>1.12 || b.y>2 || hard && m.rng()<(grab?.21:.51));
+      // Even a good catcher may spill a driven strike. A deliberate grab
+      // helps secure it but cannot extend the arms beyond their reach.
+      const speed = Math.hypot(b.vx,b.vz), hard = speed>22;
+      const spill = clamp((grab ? .2 : .5)+(speed-25)*.025+(.75-handling)*.8,.04,.98);
+      const parry = punch || committed && (hard || range>1) ||
+        incoming && (range>.82+.4*handling || b.y>2 || hard && m.rng()<spill);
       if (!parry) {
         m.control(p,true);
         if (incoming && m.phase==='play') m.say('Keeper gathers',1.3);
@@ -255,7 +280,7 @@
         -Math.min(8,lineDistance*lateral/Math.max(.75,4.85-Math.abs(b.z))) : 3+5*m.rng();
       p.diveHeight = b.y;
       p.punch = punch;
-      if (!manual) {
+      if (!committed) {
         p.angle = dir===1 ? 0 : Math.PI;
         p.side = dir*side;
         pose(p,'dive',.7);

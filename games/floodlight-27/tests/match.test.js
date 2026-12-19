@@ -165,6 +165,43 @@ test('a pass released during a feint is buffered and played once', () => {
   assert.equal(m.queued,null);
 });
 
+test('a queued first-time shot fires on a short pass but expires before a long lob lands', () => {
+  for (const action of ['short','lob']) {
+    const m = fixture();
+    m.step({action,power:.35});
+    const receiver = m.ball.target;
+    m.step({action:'shoot'});
+    assert.equal(m.queued.id,receiver);
+    assert.equal(m.stats[0].shots,0);
+    // Test the receiver's first contact. A high lob can now be headed on
+    // immediately, in which case waiting for possession skips the reception.
+    for (let i=0;i<150 && m.ball.last!==receiver;i++) m.step();
+    assert.equal(m.ball.last,receiver);
+    assert.equal(m.queued,null);
+    assert.equal(m.stats[0].shots,action==='short' ? 1 : 0);
+    if (action==='lob' && m.players[receiver].action==='head') {
+      assert.equal(m.stats[0].passes,2);
+      assert.equal(m.ball.owner,null);
+    } else assert.equal(m.ball.owner,action==='short' ? null : receiver);
+  }
+});
+
+test('an unaimed corner finds a runner in the box from either flank after changing ends', () => {
+  for (const half of [1,2]) for (const side of [-1,1]) {
+    const m = fixture();
+    m.half = half;
+    const r = m.rules.restart('corner',0,0,side*34);
+    const taker = m.players[r.taker];
+    // A teammate beside the taker must not be selected as the long option.
+    Object.assign(m.players[2],{x:taker.x,z:taker.z});
+    m.step({action:'long'});
+    const target = m.players[m.ball.target];
+    assert.equal(target.team,0);
+    assert.ok(target.x*m.dir(0)>36 && Math.abs(target.z)<10);
+    assert.ok(m.ball.vy>0 && m.ball.vz*side<0);
+  }
+});
+
 test('the penalty keeper commits to the user-selected side on release', () => {
   for (const z of [-1,0,1]) {
     const m = fixture();

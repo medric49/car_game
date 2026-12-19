@@ -90,6 +90,19 @@
     }
   }
   const kind = $('#restart b'), instructions = $('#restart span');
+  const decision=$('#decision'), headline=$('#decision b'), detail=$('#decision span');
+  function incident(m) {
+    const s=m.scene;
+    const goal=s.kind==='goal', team=goal?m.scoringTeam:s.team;
+    const scorer=m.players[m.scorer];
+    const title=goal ? (scorer.team===team?'Goal':'Own goal') : kinds[s.kind] || m.notice;
+    text(headline,title+(team==null?'':' · '+m.teams[team].code));
+    const note=goal ? scorer.name : m.notice===title ? '' : m.notice;
+    text(detail,note);
+    decision.dataset.card=/Red ·|Second yellow ·/.test(note)?'red':/Yellow ·/.test(note)?'yellow':'';
+    // A late tackle should connect before the decision appears.
+    decision.style.opacity=Math.min(1,Math.max(0,(s.elapsed-(s.contact || .06))*8));
+  }
   function init(m) {
     [left,right].forEach((el,i)=>{
       el.textContent=m.teams[i].code;
@@ -112,10 +125,21 @@
     text(cam,views[camera]);
     text(nodes.goals,m.score.join(' – '));
     text(nodes.clock,`${pad(m.clock/60)}:${pad(m.clock%60)}${m.added?' +'+m.added:''}`);
+    const watching=!!(m.scene || m.delivery);
+    $('#hud').classList.toggle('watching',watching);
+    $('#hud').classList.toggle('saving',!!m.delivery && m.restart.kind==='penalty' && m.restart.team===1);
+    $('#camera').disabled=watching;
+    decision.hidden=!m.scene;
+    if(watching) {
+      nodes.restart.hidden=nodes.charge.hidden=nodes.hint.hidden=nodes.nameplate.hidden=true;
+      text(nodes.event,'');
+      if(m.scene) incident(m);
+      return;
+    }
     const p=m.players[m.selected], r=m.restart;
     if(touch) text($('#touchKeys [data-key="l2"]'),m.players[m.ball.owner]?.team===1?'Jostle':'Shield');
     text(shirt,String(p.number));
-    text(name,(keeper.locked && !r?'GK · ':m.playerLock?'🔒 ':'')+p.name);
+    text(name,(m.playerLock?'🔒 ':'')+p.assignedPosition+' · '+p.name);
     const pt=renderer.screen(p.x,2.78,p.z);
     nodes.nameplate.hidden=!pt || camera==='close' || camera==='end';
     fitness(m,renderer);

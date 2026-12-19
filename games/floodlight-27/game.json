@@ -4,7 +4,7 @@
   "players": "Single player",
   "summary": "Pick two teams and play an 11-a-side friendly under the floodlights.",
   "description": "Choose from 72 clubs and 64 national teams with original crests and fictional squads. Play a three, five or ten minute match against five levels of opposition, from Rookie to Legendary.",
-  "details": "Set your build-up and defensive styles in Team tactics. Watch each player's stamina and sprint reserve, shield the ball or jostle shoulder to shoulder before tackling. Switch between four camera angles to line up corners, free kicks and penalties. Open the squad at a stoppage to make a substitution.",
+  "details": "Open Squad to compare positions and 34 skills for every starter and substitute. Look for quick wingers, creative midfielders and defenders who read the play. Set your build-up and defensive styles in Team tactics, watch the stamina and sprint bars and make changes at stoppages.",
   "controls": [
     ["Move / sprint", "WASD / P"],
     ["Pass / cross", "L / K"],

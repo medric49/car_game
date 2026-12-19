@@ -7,7 +7,7 @@ Playdeck is a self-hosted catalog for original browser games. Browse the games, 
 | Game | Play |
 | --- | --- |
 | [Apex Shift](games/apex-shift/README.md) | Race AI drivers or chase a personal best across 20 circuits. |
-| [Floodlight 27](games/floodlight-27/README.md) | Play an 11-a-side football friendly with clubs or national teams against five levels of AI. |
+| [Floodlight 27](games/floodlight-27/README.md) | Compare player skills in **Squad**, then play an 11-a-side friendly with clubs or national teams against five levels of AI. |
 
 ## Start the service
 
@@ -48,6 +48,16 @@ In [Pages settings](https://github.com/medric49/car_game/settings/pages), keep *
 ## Local verification
 
 Use Node 20 or newer for `npm run lint`, `npm test` and `npm run build`. The export defaults to `/car_game/`. For a host that serves the site at the domain root, run `SITE_BASE=/ npm run build`. Keep source files outside `dist/` because each build replaces it.
+
+Run `node --test --experimental-test-coverage` for coverage of the scripts the Node tests load. To count untested JavaScript files too, use the following command from the repository root with Node 24.24 or another version that supports `--test-coverage-include-all`.
+
+```sh
+node --test --experimental-test-coverage --test-coverage-include-all \
+  --test-coverage-include="games/*/play/**/*.js" --test-coverage-include="public/*.js" \
+  --test-coverage-include="server/*.js" --test-coverage-include="scripts/*.js"
+```
+
+The Node suites use controlled clocks and stand-ins for browser APIs. Run the Chromium checks as well to exercise layout, native events, media playback and WebGL shaders.
 
 With [Playwright and Chromium installed](games/apex-shift/docs/testing.md), use `npm run test:browser` for the Node server or `PLAYDECK_STATIC=1 npm run test:browser` for an existing build. Set the same `SITE_BASE` for the build and its browser test.
 

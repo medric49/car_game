@@ -6,19 +6,38 @@ Pick either shirt or team name to search clubs or countries. You control the hom
 
 ![A free kick in Floodlight 27](media/freekick.webp)
 
+## Player positions and ratings
+
+Open **Squad** under either team before kick-off or **Pause → Squad** for your team during the match. Select a name to see the player's natural position, overall rating (OVR) and individual skills. Use the arrows to compare players and **Squad** to go back. During play, the name panel shows the selected player's current position.
+
+Each 23-player squad covers all 12 positions in the [FC Ratings position and attribute guide](https://www.fcratings.com/articles/ea-sports-fc-26-attributes-explained). Floodlight generates its own fictional ratings. The same player has the same skills every match.
+
+| Primary position | Natural positions | What to look for |
+| --- | --- | --- |
+| Forward | Striker (ST), right wing (RW), left wing (LW) | Acceleration on the flank, finishing and composure in the box |
+| Midfielder | Center attacking midfielder (CAM), center midfielder (CM), center defensive midfielder (CDM), right midfielder (RM), left midfielder (LM) | Vision for through balls, short passing in traffic, stamina out wide |
+| Defender | Center back (CB), right back (RB), left back (LB) | Awareness to track runners, strength in duels and recovery speed out wide |
+| Goalkeeper | Goalkeeper (GK) | Positioning to narrow the angle, reflexes up close and handling to avoid rebounds |
+
+Every profile has **34 skills scored from 0 to 100**. Pace, Shooting, Passing, Dribbling, Defending, Physicality and Goalkeeping show the rounded averages of their individual skills. The two Positioning scores describe attacking runs and goalkeeping respectively. OVR sets a baseline for a player's skills. Two players with the same OVR can have very different strengths.
+
+Skills affect both teams. Acceleration matters in the first few steps, while sprint speed matters on a longer run. The Stamina rating affects how quickly a player tires and recovers between sprints. The green and blue bars show the energy left right now. A defender with good awareness anticipates runs, while standing and sliding tackles each use their own skill. Aim, distance, pressure and fatigue still matter. A skilled finisher can miss, and a well-timed tackle can still draw a foul.
+
 ## Team tactics
 
 Select **Team tactics** before kick-off or while paused. Pick a **Build-up style** and a **Defensive style**, then select **Apply tactics**. Closing the dialog discards the draft. The pitch preview uses the current shirt numbers and illustrates each shape attacking from left to right. Your choices apply to your team, take effect when play resumes and persist in this browser when local storage is available. Both styles start on **Balanced**.
 
-These choices adjust your 4-3-3 as play develops. You can still call a specific run, change mentality or order a team press.
+**Watch for a raised hand.** A teammate who sees a clear passing lane can signal briefly. Aim towards them and tap **L** for a ground pass with the default controls. You decide whether to play it. A defender can still close the gap. You can also send a runner, call someone short or use player lock. Those instructions take priority.
+
+The 4-3-3 gives teammates starting positions. As you carry the ball they look for different passing angles, step away from markers and sometimes stop in open space so you can move past them. Vision helps a player anticipate where defenders will move. Positioning influences runs between defenders and the margin a runner leaves to stay onside. Reactions affect how quickly players recognize an opening. Pace and remaining energy influence who can make a burst.
 
 | Build-up style | What to expect |
 | --- | --- |
-| Balanced | A mix of forward runs and nearby passing options. |
-| Short passing | Teammates move closer to form triangles and offer quick passes. |
-| Counter | For six seconds after regaining possession, forwards break into space while the fullbacks stay deeper. |
-| Fast build-up | Midfielders and fullbacks push forward early, which can tire them out. |
-| Slow build-up | Players offer return passes behind the ball and wait for a good opening. |
+| Balanced | Look for two nearby options and a run ahead. Cut inside with a winger to open the flank for a fullback. |
+| Short passing | Up to three teammates come closer and stagger their runs to form triangles. |
+| Counter | For six seconds after a regain, forwards break into space and fullbacks stay deeper. A midfielder offers a shorter pass if the first route closes. |
+| Fast build-up | Midfielders and fullbacks push forward early. A second player can check back if the carrier comes under pressure. |
+| Slow build-up | Players hold open positions and offer return passes, letting you switch sides before going forward. |
 
 | Defensive style | What to expect |
 | --- | --- |
@@ -29,7 +48,9 @@ These choices adjust your 4-3-3 as play develops. You can still call a specific 
 
 ## Sprinting and physical challenges
 
-Every player has two bars overhead. **Green** tracks stamina for the match. **Blue** tracks the current sprint reserve. Check the bottom left panel or pause and open **Squad** for percentages. A fresh player can sprint for about six seconds before slowing to a jog. Release R2 or stop moving to recover. An exhausted player needs roughly a third of the blue bar before sprinting again. Recovery is faster at rest. Half-time restores the sprint reserve and some stamina. Substitutes start fresh.
+Every player has two bars overhead. **Green** tracks stamina for the match. **Blue** tracks the current sprint reserve. Check the bottom left panel or pause and open **Squad** for percentages.
+
+Spending blue energy also drains a little green stamina, including during speed bursts. Repeated sprints leave a player more tired even after the blue bar refills. A fresh player can sprint for about six seconds before slowing to a jog. Release R2 or stop moving to recharge the blue bar. Recovery is faster at rest. An exhausted player needs roughly a third of the blue bar before sprinting again. Half-time restores the sprint reserve and some stamina. Substitutes start fresh.
 
 Hold **L2** (Slash on WASD, C on Arrows) to jockey. Run shoulder to shoulder with a ball carrier to jostle them, then time a standing tackle as they lose balance. Sustained contact can force a heavy touch that either player can chase. Trying to reach through the carrier from behind risks a foul. On the ball, hold the same key to shield against pressure. On touchscreens, hold **Shield** or **Jostle**. Use the **Close** camera for a better view of shoulder contact and footwork.
 
@@ -99,9 +120,13 @@ Press R1 for a pickup where handling is allowed. With the ball in hand, X throws
 
 ### Restarts and substitutions
 
-The camera moves closer for set pieces. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive.
+The camera stays on the play as it ends. You can see the tackle connect, a loose ball roll over the line or a shot stretch the net. A short caption gives the decision and any card. When the referee allows advantage, you keep playing. After a goal, select **Continue** to return to the centre circle. You can pause and resume during the action.
 
-Open **Pause → Squad** during a stoppage or **Squad** at half-time. Pick the outgoing player and then their replacement. They take the same position. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
+Wait for the restart prompt. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. Releasing the button commits the taker to the approach. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive. You can change sides until the taker strikes the ball. On touchscreens, steer with the stick.
+
+The team picks an available outfield specialist for corners, penalties and direct free kicks within 35 metres of goal. Crossing and curve help on corners, free kick skill and curve matter on direct strikes, and penalties and composure matter from the spot. Fatigue also affects the choice. A substitution can change the taker.
+
+Open **Pause → Squad** during a stoppage or **Squad** at half-time. Choose **Sub out**, then **Sub in**. You can inspect a replacement's profile before confirming. The incoming player takes over the same slot in the 4-3-3 and keeps their natural position and skills. For example, a left back replacing the striker will show **Playing at ST** and still have the left back's finishing ability. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
 
 ## Scope
 
@@ -112,10 +137,21 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 ## Code and tests
 
 - `play/teams.js` defines the roster and deterministic appearance, crest and kit generation.
+- `play/ratings.js` defines the positions and skill groups. Each player's `primaryPosition` and `position` identify their natural role. The `ratings` object holds the group averages and `attributes` holds the skills. The match tracks `assignedPosition` and `role` separately. Profile generation uses a separate random sequence from match decisions.
 - `play/match.js`, `play/ai.js`, `play/keeper.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
-- `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2.
+- `play/support.js` coordinates off-ball movement. It scores passing lanes and space at the receiving end, accounting for the spots other runners have chosen. A preference taken from the match seed breaks close decisions without consuming the random numbers for kicks and tackles. The design draws on the attacking movement goals in [EA's FC 26 gameplay notes](https://www.ea.com/games/ea-sports-fc/fc-26/news/pitch-notes-fc26-gameplay-deep-dive). Floodlight uses its own movement rules and weights.
+- `play/transitions.js` captures the last live positions before the referee places the ball or removes a player. `play/reactions.js` animates the players and `play/aftermath.js` advances the ball and net on these copies. During this sequence the match clock, restart countdown and live ball stay fixed. The same presentation clock runs the set-piece approach before play resumes.
+- `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2. The free-kick wall times its jump to the predicted flight across the wall. Both keepers use the same dive movement and reach on penalties.
 - `play/menus.js` renders the controls editor. `play/keymap.js` maps physical keyboard codes to virtual buttons and stores custom layouts and the active scheme in `floodlight.controls.v1`. `play/input.js` resolves context, holds, combinations and camera-relative aim. `play/gestures.js` interprets right-stick sequences in the player's local frame.
 - `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
 - `game.json` and `media/` supply Playdeck's listing, artwork and captures. The silent trailer is a montage of rendered match sequences.
 
-Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. The shared browser suite runs `tests/browser.cjs` for the selection and in-match flows.
+Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. [Session tests](tests/session.test.js) run the menus, controls, HUD and match loop with a manual clock, including kick-off at four display refresh rates, goals, half-time and rematches. [Renderer tests](tests/renderer.test.js) check camera projections and draw calls. [Audio tests](tests/audio.test.js) check crowd and event scheduling without speakers.
+
+[Roster tests](tests/ratings.test.js) check every player. [Pitch drills](tests/attribute-play.test.js) compare sprint distances across teams and use the same seeds to measure how a single skill changes shooting and tackling outcomes. The AI and goalkeeper suites check decisions and saves at equal overall ratings.
+
+[Support tests](tests/support.test.js) cover passing angles, signals, runs, manual instructions and replay consistency. Run `node games/floodlight-27/tests/support-drill.cjs` to compare all five styles. Pass another checkout's root path as an argument to run the same drill against it. The drill samples 320 situations per style across both halves, with tackles withheld during the carry. It tries directional ground passes of 3–19 metres using normal match physics and counts clean receptions with at least 1.8 metres of space. The results measure how many passing options the carrier has in those situations.
+
+[Transition tests](tests/transitions.test.js) follow each restart from the incident to the next delivery, including disallowed direct goals, red cards and recalled advantage. [Ball and net tests](tests/aftermath.test.js) check impacts and rebounds. [Reaction tests](tests/reactions.test.js) check tackle timing, celebrations and player poses.
+
+See [local verification](../../README.md#local-verification) for coverage and browser commands. The shared Chromium suite runs [the football checks](tests/browser.cjs) against the Node server or the exported site.

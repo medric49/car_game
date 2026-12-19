@@ -79,6 +79,17 @@ test('a rush can smother an exposed touch inside the area, never outside',()=>{
   }
 });
 
+test('keeper lock leaves a shot beyond standing reach for the player to save manually',()=>{
+  for (const half of [1,2]) for (const locked of [false,true]) {
+    const m=fixture(half), p=m.keeper.player;
+    Object.assign(m.ball,{x:p.x+.4*m.dir(0),z:1.3,y:1,vx:-12*m.dir(0)});
+    m.step({keeperToggle:locked});
+    assert.equal(m.ball.last,locked ? 20 : p.id);
+    assert.equal(p.action==='dive',!locked);
+    assert.equal(m.ball.vx*m.dir(0)<0,locked);
+  }
+});
+
 test('manual dive saves on the chosen side while diving away leaves an open net',()=>{
   for (const half of [1,2]) for (const side of [-1,1]) {
     const m=fixture(half), p=m.keeper.player;
@@ -319,4 +330,100 @@ test('keeper lock follows an emergency goalkeeper after a red card',()=>{
   assert.equal(m.selected,standIn.id);
   assert.equal(standIn.action,'dive');
   assert.ok(standIn.z<0);
+});
+
+// Keep the same keeper, overall rating and shot. Only vary the named attribute.
+function save(attributes,offset,age=.5,speed=27) {
+  const m=fixture(), p=m.keeper.player;
+  p.attributes={...p.attributes,...attributes};
+  m.rng=()=>.5;
+  m.time=1;
+  m.releasedAt=m.time-age;
+  Object.assign(m.ball,{x:p.x,z:p.z+offset,y:1,vx:-speed});
+  const touched=m.keeper.contact(p);
+  return touched ? p.held?'caught':'parried' : 'missed';
+}
+
+test('diving affects both automatic reach and the ground covered in a committed manual dive',()=>{
+  assert.equal(save({diving:30},1.75),'missed');
+  assert.equal(save({diving:95},1.75),'parried');
+  function dive(diving) {
+    const m=fixture(), p=m.keeper.player;
+    p.attributes={...p.attributes,diving};
+    m.step({keeperToggle:true,keeperDive:true,keeperZ:1});
+    repeat(m,12);
+    return p.z;
+  }
+  assert.ok(dive(95)>dive(30)+.25);
+});
+
+test('handling decides whether a hard central shot sticks or spills loose',()=>{
+  assert.equal(save({handling:35},.45),'parried');
+  assert.equal(save({handling:95},.45),'caught');
+  assert.equal(save({handling:95},.45,.5,34),'parried');
+});
+
+test('reflexes affect point-blank saves and when a keeper starts moving to a strike',()=>{
+  assert.equal(save({diving:75,reflexes:30},1.65,.05),'missed');
+  assert.equal(save({diving:75,reflexes:95},1.65,.05),'parried');
+  assert.equal(save({diving:75,reflexes:30},1.65,.4),'parried');
+  for(const reflexes of [30,95]) {
+    const m=fixture(), p=m.keeper.player;
+    p.attributes={...p.attributes,reflexes};
+    Object.assign(m.ball,{x:-33,z:2,vx:-25});
+    m.ai.update();
+    m.time+=.17;
+    m.ai.update();
+    assert.equal(m.ai.input(p).z>0,reflexes===95);
+    m.time+=.15;
+    m.ai.update();
+    assert.ok(m.ai.input(p).z>0);
+  }
+});
+
+test('goalkeeper positioning narrows the angle before a shot from either end',()=>{
+  for(const half of [1,2]) for(const gkPositioning of [30,95]) {
+    const m=fixture(half), p=m.keeper.player, d=m.dir(0);
+    Object.assign(p,{x:-50*d,z:0,attributes:{...p.attributes,gkPositioning}});
+    Object.assign(m.players[20],{x:-32.5*d,z:12*d});
+    Object.assign(m.ball,{owner:20,x:-32.5*d,z:12*d});
+    m.ai.update();
+    const cmd=m.ai.input(p);
+    assert.ok(cmd.z*d>0,'cover the near post');
+    assert.equal(cmd.x*d>0,gkPositioning===95);
+  }
+});
+
+test('kicking adds range to a punt without powering up throws',()=>{
+  function speed(kicking,action) {
+    const m=caught(), p=m.keeper.player;
+    p.attributes={...p.attributes,kicking};
+    m.rng=()=>.5;
+    Object.assign(m.players[2],{x:p.x+25,z:p.z});
+    m.step({action,target:2,power:.7});
+    return Math.hypot(m.ball.vx,m.ball.vz);
+  }
+  assert.ok(speed(95,'long')>speed(35,'long')*1.1);
+  assert.equal(speed(95,'short'),speed(35,'short'));
+});
+
+test('a visiting penalty keeper dives once and stays committed on both correct and wrong guesses',()=>{
+  for (const half of [1,2]) for (const correct of [false,true]) {
+    const m=fixture(half), keeper=m.players[11], d=m.dir(0);
+    m.rules.restart('penalty',0);
+    m.rng=()=>correct?.4:.9;
+    m.step({action:'shoot',aimX:d,aimZ:.24*d,power:.65,lift:.4});
+    const direction=m.penalty.saveSide;
+    assert.equal(direction,correct?d:-d);
+    repeat(m,10);
+    assert.equal(keeper.action,'dive');
+    assert.ok(keeper.z*direction>.75);
+    const before=keeper.anim;
+    repeat(m,6);
+    assert.ok(keeper.anim<before && keeper.z*direction>1.2);
+    for(let i=0;i<20 && m.phase==='play' && m.ball.last!==keeper.id;i++) m.step();
+    if(correct) assert.equal(m.ball.last,keeper.id);
+    else assert.equal(m.phase,'goal');
+    assert.equal(keeper.action,'dive');
+  }
 });

@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
+  if (typeof module!=='undefined' && module.exports) require('./ratings.js');
 
   // Code, country, overall, shirt/trim/shorts, crest motif, display name.
   const originals = [
@@ -268,7 +269,7 @@
     ]
   };
 
-  const roles = 'GK DF DF DF DF MF MF MF FW FW FW GK DF DF DF DF MF MF MF MF FW FW FW'.split(' ');
+  const positions = 'GK LB CB CB RB CM CDM CAM LW ST RW GK LB CB CB RB LM CM CDM RM LW ST RW'.split(' ');
   const shirts = [1,2,4,5,3,6,8,10,7,9,11,12,13,14,15,16,17,18,19,20,21,22,23];
   const complexion = ['#f3c59b','#e1a474','#d5926a','#bd7950','#955838','#764331','#59301e'];
   const hair = ['#191518','#261710','#100f0f','#40281e','#754a2b','#bb8c53','#59331e','#252126'];
@@ -289,7 +290,7 @@
     const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
     const pick = list => list[Math.floor(random() * list.length)];
     const surnames = new Set();
-    return roles.map((role, i) => {
+    return positions.map((position, i) => {
       const locale = club && random() < .44 ? pick(imports) : pick(localMix[country.code] ?? [country.bank]);
       const [given, family] = banks[locale];
       let name, surname;
@@ -301,11 +302,10 @@
       taken.add(name);
       surnames.add(surname);
       const skin = complexion[pick(palettes[locale] || '0001122234')];
-      return {
-        name, number: shirts[i], role, skin,
-        rating: rating + Math.floor(random()*9) - (i < 11 ? 4 : 8),
-        hair: pick(random() < .76 ? hair.slice(0,4) : hair)
-      };
+      const overall = rating + Math.floor(random()*9) - (i < 11 ? 4 : 8);
+      const hairstyle = pick(random() < .76 ? hair.slice(0,4) : hair);
+      return {name, number:shirts[i], skin, rating:overall, hair:hairstyle,
+        ...F.playerProfile(position,overall,seed)};
     });
   }
 

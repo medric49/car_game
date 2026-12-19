@@ -28,9 +28,10 @@ test('the roster has original clubs, named clubs, and distinct national teams on
 });
 
 test('every XI and bench has a complete, repeatable fictional squad', () => {
-  const source = readFileSync(require.resolve('../play/teams.js'), 'utf8');
-  const context = {};
-  vm.runInNewContext(source,context);
+  const context = vm.createContext({});
+  for (const file of ['ratings','teams']) {
+    vm.runInContext(readFileSync(require.resolve('../play/'+file+'.js'), 'utf8'),context);
+  }
   assert.equal(JSON.stringify(context.FL.teams) === JSON.stringify(teams), true);
   const all = teams.flatMap(team => team.squad);
   assert.equal(unique(all.map(p => p.name)), all.length);

@@ -60,6 +60,45 @@ test('a frozen simulation gives stable poses and stride advances with distance',
   assert.equal(poses.size,9);
 });
 
+test('asking for a pass raises one hand above the head without changing the stride',()=>{
+  for(const detail of [0,1,2]) for(const run of [{},{vx:7,travel:.7},{vx:8,sprinting:true,travel:2}]){
+    const normal=figure(run,match,detail);
+    const raised=figure({...run,callForPass:1},match,detail);
+    const head=normal.max(1);
+    assert.ok(raised.max(1)>head+.1);
+    assert.equal(raised.points.length,normal.points.length);
+    // At angle zero, only one side of the upper body may move.
+    const side=Math.sign(raised.points.find(v=>v[1]>head)[2]);
+    raised.points.forEach((v,k)=>{
+      if(v[1]<.7 || side*v[2]<=0) assert.deepEqual(v,normal.points[k]);
+    });
+  }
+});
+
+test('the hand sweeps outwards and manual calls and runs always get the full gesture',()=>{
+  const half=figure({callForPass:.5});
+  const raised=figure({callForPass:1});
+  const width=mesh=>mesh.max(2)-mesh.min(2);
+  assert.ok(width(half)>width(raised) && width(half)>width(figure()));
+  assert.deepEqual(half.points,figure({callForPass:.5}).points);
+  for(const key of ['caller','runner']){
+    assert.deepEqual(figure({callForPass:0},{...match,[key]:player.id}).points,raised.points);
+  }
+});
+
+test('pass requests yield to possession, keeper duties, duels, actions and stoppages',()=>{
+  const cases=[
+    [{role:'GK'}],[{shield:true}],[{jockey:true}],[{duelTime:.3,duelPose:'jostle'}],
+    [{action:'kick',anim:.2}],[{action:'slide',anim:.2}],[{action:'head',anim:.2}],
+    [{},{ball:{...match.ball,owner:player.id}}],[{},{phase:'restart'}],[{},{phase:'goal',scoringTeam:0}]
+  ];
+  for(const [pose,state] of cases){
+    const base={...match,...state};
+    const requested=figure({...pose,callForPass:1},{...base,caller:player.id});
+    assert.deepEqual(requested.points,figure(pose,base).points);
+  }
+});
+
 test('keepers have distinct strips and dive toward the correct post',()=>{
   const strips=new Set(match.kits.map(k=>k.primary));
   for(const team of [0,1]){
