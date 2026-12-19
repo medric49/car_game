@@ -32,6 +32,43 @@ test('all 22 players have independent match stamina and sprint reserves',()=>{
   assert.equal(m.players[1].sprintEnergy,before);
 });
 
+test('spending the last fraction of a sprint tick costs less stamina than a full tick and more than a jog',()=>{
+  const m=match(),full=m.players[9],partial={...full,sprintEnergy:.0001},jogger={...full};
+  run(m,full,1);
+  run(m,partial,1);
+  run(m,jogger,1,{x:1});
+  assert.equal(partial.sprintEnergy,0);
+  assert.ok(partial.exhausted);
+  assert.ok(full.stamina<partial.stamina);
+  assert.ok(partial.stamina<jogger.stamina);
+});
+
+test('repeated sprints leave a larger stamina deficit than jogging after full reserve recovery',()=>{
+  const m=match(),runner=m.players[9],jogger={...runner};
+  let deficit=0;
+  for (let i=0;i<3;i++) {
+    run(m,runner,120);
+    run(m,jogger,120,{x:1});
+    assert.ok(runner.sprintEnergy<1);
+    run(m,runner,180,{});
+    run(m,jogger,180,{});
+    assert.equal(runner.sprintEnergy,1);
+    assert.ok(jogger.stamina-runner.stamina>deficit);
+    deficit=jogger.stamina-runner.stamina;
+  }
+});
+
+test('holding sprint with an empty reserve costs only jogging stamina',()=>{
+  const m=match(),runner=m.players[9];
+  run(m,runner,420);
+  assert.ok(runner.exhausted);
+  const jogger={...runner};
+  run(m,runner,60);
+  run(m,jogger,60,{x:1});
+  assert.equal(runner.sprintEnergy,0);
+  assert.equal(runner.stamina,jogger.stamina);
+});
+
 test('a sustained keyboard sprint tapers to a jog, without pulsing back to sprint',()=>{
   const m=match(),p=m.players[9],controls=new FL.Controls();
   m.step({action:'short'});
