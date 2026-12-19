@@ -179,7 +179,7 @@
     m.releasedAt=m.time;
     if (m.queued?.id===owner.id) m.queued=null;
   }
-  F.Duels={poseDuration,fresh,tick,speed,jostle,stumble,blocked};
+  F.Duels={poseDuration,fresh,tick,speed,jostle,stumble,blocked,pose};
 })();
 
 (() => {
@@ -508,6 +508,12 @@
       this.releasedAt = this.time;
       this.penalty = penalty ? {team:p.team, saveSide:this.saveSide || 0} : null;
       p.angle = angle;
+      // Plant behind the actual delivery, including short corners and
+      // sideways passes. The mark and the shot vector stay fixed.
+      if (r && !throwing) {
+        p.x = b.x - .76*Math.cos(angle);
+        p.z = b.z - .76*Math.sin(angle);
+      }
       p.held = false;
       p.skillTime = 0;
       p.cooldown = .27;
@@ -736,7 +742,11 @@
         const severity = unit((slide ? .31 : .05)+Math.max(0,behind)*.34+
           this.rng()*(slide ? .4 : .28)+(cmd.hard ? .17 : 0));
         const stopped = this.rules.foul(p,owner,severity);
-        if (!stopped && severity > .36) action(p,'fall',.5);
+        if (!stopped) {
+          // Keep the carrier on their feet and in control during advantage.
+          F.Duels.pose(owner,'brace',-dx,-dz);
+          if (severity > .36 && !slide) action(p,'fall',.5);
+        }
         return;
       }
       if (F.Duels.blocked(p,owner,b,reach)) return;

@@ -7,7 +7,7 @@
   const cameras=Object.keys(F.hud.views);
   const special=new Set(['penalty','free','indirect','corner','goalKick','throw']);
   let match, renderer, strike, camera='broadcast', playCamera=camera;
-  let last=0, remainder=0, request=0, celebration=0;
+  let last=0, remainder=0, request=0, sequence, setPiece;
   const field=$('#field');
 
   function soundButton() {
@@ -35,12 +35,14 @@
         resetInput();
         if (special.has(r.kind)) camera='close';
         else camera=playCamera;
-        sound.cue('whistle');
-      } else if (['penalty','free','indirect','corner'].includes(previous?.kind) && match.phase==='play' &&
+        if (r.kind==='kickoff') sound.cue('whistle');
+      } else if (special.has(previous?.kind) && match.phase==='play' &&
           (!match.keeper.locked || match.penalty)) {
         strike={...previous,y:.11,time:match.time};
       } else camera=playCamera;
     }
+    if (!r) setPiece=null;
+    else if (setPiece?.view.restart!==r || setPiece.taker!==r.taker) setPiece=new F.SetPiece(match);
     if (strike && match.phase!=='goal' && (match.ball.owner!=null ||
         match.time-strike.time>1.65 || match.releasedAt>strike.time)) {
       strike=null;
@@ -48,15 +50,23 @@
     }
   }
   function changeCamera() {
-    if (!match || panel.open) return;
+    if (!match || panel.open || sequence) return;
     strike=null;
     camera=cameras[(cameras.indexOf(camera)+1)%cameras.length];
     if (!special.has(match.restart?.kind)) playCamera=camera;
     paint();
   }
   function paint() {
-    renderer.draw(match,{camera,strike,...input.aim()});
-    F.hud.draw(match,renderer,camera,input);
+    const aim=input.aim();
+    const view=sequence?.view || setPiece?.ready(match,aim) || match;
+    const incoming=setPiece?.fade && !sequence;
+    field.style.opacity=sequence?.opacity ?? (incoming ? Math.min(1,.12+view.restart.elapsed*5) : 1);
+    renderer.draw(view,{camera,strike,clean:!!sequence,...aim});
+    F.hud.draw(view,renderer,camera,input);
+  }
+  function facingPenalty() {
+    const r=sequence?.view.restart;
+    return r?.kind==='penalty' && r.team===1;
   }
   function visibility(playing) {
     field.hidden=$('#hud').hidden=!playing;
@@ -65,7 +75,7 @@
   function setup() {
     cancelAnimationFrame(request);
     sound.set(0); resetInput(); match=null;
-    input.restart=strike=null; celebration=0;
+    input.restart=strike=setPiece=sequence=null;
     close(); visibility(false); $('#start').focus({preventScroll:true});
   }
   function start() {
@@ -78,7 +88,12 @@
       match = new F.Match({home:pick[0],away:pick[1],styles:F.menu.styles,level:Number($('#level').value),
         minutes:Number($('#duration').value),seed:Math.floor(Math.random()*4294967296)});
       camera=playCamera='broadcast';
-      celebration=0;
+      sequence=setPiece=strike=input.restart=null;
+      match.rules.onStop=(kind,reason,incident)=>{
+        // A foul on the last tick may be followed by the final whistle.
+        // Preserve the original collision rather than a second, reset view.
+        sequence??=new F.Stoppage(match,kind,reason,incident);
+      };
       F.hud.init(match);
       resume();
     } catch (error) {
@@ -90,11 +105,15 @@
   }
   function resume() {
     if (panel.open) close();
-    if (match.phase==='halftime' || match.phase==='goal') match.advance();
-    if (match.phase==='halftime' || match.phase==='fulltime') return summary();
-    resetInput(); prepare(); sound.set(.36);
+    if (!sequence) {
+      if (match.phase==='halftime' || match.phase==='goal') match.advance();
+      if (match.phase==='halftime' || match.phase==='fulltime') return summary();
+      prepare();
+    }
+    resetInput();
+    sound.set(sequence?.view.scene?.kind==='goal'?1.65:.36);
     paint();
-    last=performance.now(); remainder=0; celebration=0;
+    last=performance.now(); remainder=0;
     cancelAnimationFrame(request);
     request=requestAnimationFrame(frame);
   }
@@ -103,25 +122,51 @@
     const dt=Math.min(.15,Math.max(0,(now-last)/1000));
     last=now;
     remainder+=dt;
-    while (remainder>=1/60 && !celebration) {
+    while (remainder>=1/60) {
       remainder-=1/60;
+      if (sequence) {
+        // Let the keeper choose a side right up to the taker's final step.
+        if (facingPenalty()) {
+          const {keeperZ}=input.sample(sequence.view,renderer.basis);
+          if (keeperZ) match.penalty.saveSide=Math.sign(keeperZ);
+        }
+        const finished=sequence.step(1/60);
+        const s=sequence.view.scene;
+        if (s && s.elapsed>=sequence.whistle) {
+          sound.cue('whistle');
+          sequence.whistle=Infinity;
+        }
+        if (!finished) continue;
+        if (sequence.view.delivery) sound.cue('kick');
+        if (match.phase!=='restart' && match.phase!=='play') {
+          sequence.opacity=1;
+          paint();
+          sequence=null;
+          summary();
+          return;
+        }
+        sequence=null;
+        resetInput();
+        prepare();
+        continue;
+      }
       const kick=match.releasedAt;
       match.step(input.sample(match,renderer.basis));
-      if (kick!==match.releasedAt) sound.cue('kick');
-      prepare();
-      if (match.phase==='goal') {
-        celebration=1.35;
-        sound.set(1.65); sound.cue('goal');
-        break;
+      if (sequence) {
+        resetInput();
+        sequence.view.scene.team=match.restart?.team;
+        if (match.phase==='goal') {
+          sound.set(1.65);
+          sound.cue('goal');
+        }
+      } else if (setPiece && !match.restart && setPiece.duration) {
+        sequence=setPiece;
+        sequence.release(match);
+        resetInput();
+      } else {
+        if (kick!==match.releasedAt) sound.cue('kick');
+        prepare();
       }
-      if (match.phase==='halftime' || match.phase==='fulltime') {
-        sound.cue('whistle'); paint(); summary(); return;
-      }
-    }
-    if (celebration) {
-      celebration=Math.max(0,celebration-dt);
-      match.time+=dt;
-      if (!celebration) return summary();
     }
     paint();
     request=requestAnimationFrame(frame);
@@ -132,7 +177,7 @@
     cancelAnimationFrame(request);
     resetInput(); sound.set(.06);
     const m=match, [a,b]=m.teams, [x,y]=m.stats;
-    const final=m.phase==='fulltime', goal=m.phase==='goal', half=m.phase==='halftime';
+    const final=!sequence && m.phase==='fulltime', goal=!sequence && m.phase==='goal', half=!sequence && m.phase==='halftime';
     const winner=m.score[0]===m.score[1]?'Draw':m.score[0]>m.score[1]?'Victory':'Defeat';
     const title=m.abandoned?'Match abandoned':final?'Full-time · '+winner:goal?'Goal!':half?'Half-time':'Match paused';
     const share=Math.round(100*x.possession/(x.possession+y.possession || 1));
@@ -180,7 +225,7 @@
     if (button==='sound') toggleSound();
     else if (button==='camera') changeCamera();
     else if (button==='pause') pause();
-    else input.press(e.code,match);
+    else if (!sequence || facingPenalty()) input.press(e.code,sequence?.view || match);
   }
 
   function touchControls() {
@@ -226,7 +271,7 @@
   $('#pause').onclick=pause;
   $('#sound').onclick=toggleSound;
   addEventListener('keydown',keyboard);
-  addEventListener('keyup',e=>input.release(e.code,match,panel.open));
+  addEventListener('keyup',e=>input.release(e.code,sequence?.view || match,panel.open));
   addEventListener('blur',pause);
   document.addEventListener('visibilitychange',()=>{if (document.hidden) pause();});
   field.addEventListener('webglcontextlost',e=>{

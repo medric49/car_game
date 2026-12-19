@@ -5,7 +5,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-for(const file of ['teams','rules','ai','match','audio','models','renderer']) require('../play/'+file+'.js');
+for(const file of ['teams','rules','ai','match','transitions','audio','models','renderer']) require('../play/'+file+'.js');
 
 class Element extends EventTarget {
   dataset={};
@@ -76,6 +76,9 @@ function session({touch=false,storage=new Map()}={}){
   }
   let now=0, request=0;
   const frames=new Map(), log={};
+  class Match extends FL.Match {
+    constructor(options){super(options);log.live=this;}
+  }
   class Renderer {
     draw(m,options){
       log.match=m;
@@ -86,7 +89,7 @@ function session({touch=false,storage=new Map()}={}){
     }
   }
   const context=vm.createContext({
-    FL:{...FL,Renderer},document,window,AbortController,location:{protocol:'file:'},
+    FL:{...FL,Renderer,Match},document,window,AbortController,location:{protocol:'file:'},
     navigator:{maxTouchPoints:touch?1:0},matchMedia:()=>({matches:false}),
     performance:{now:()=>now},Math:Object.assign(Object.create(Math),{random:()=>.125}),
     requestAnimationFrame:fn=>{frames.set(++request,fn);return request;},
@@ -114,9 +117,13 @@ function session({touch=false,storage=new Map()}={}){
   function start(){
     if(touch) document.nodes.set('#touchKeys [data-key="l2"]',button('l2'));
     $('#start').onclick();
-    return log.match;
+    return log.live;
   }
-  return {$,panel,window,document,vitals,log,frames,frame,key,start,button,api:context.FL};
+  function finishSequence(){
+    for(let i=0;i<190 && !panel.open && (log.match.delivery || log.match.scene);i++) frame();
+    assert.ok(panel.open || !(log.match.delivery || log.match.scene));
+  }
+  return {$,panel,window,document,vitals,log,frames,frame,key,start,button,finishSequence,api:context.FL};
 }
 
 test('team cycling skips the opponent, and search ignores case and accents',()=>{
@@ -309,7 +316,7 @@ test('remapping requires confirmation for swaps and updates the live kick-off pr
 });
 
 test('pause, substitutions and blur preserve the match and clear a charged kick',()=>{
-  const {$,panel,start,frame,key,window,frames,vitals}=session();
+  const {$,panel,start,frame,key,window,frames,vitals,finishSequence}=session();
   const m=start();
   assert.equal(m.level,4);
   assert.equal(m.minutes,3);
@@ -339,6 +346,7 @@ test('pause, substitutions and blur preserve the match and clear a charged kick'
   key('KeyL');
   frame();
   assert.equal(m.phase,'play');
+  finishSequence();
   const p=m.players[m.selected];
   Object.assign(p,{stamina:.194,sprintEnergy:.08,exhausted:true});
   $('#camera').onclick();
@@ -355,26 +363,45 @@ test('pause, substitutions and blur preserve the match and clear a charged kick'
 });
 
 test('goal celebration, half-time, full-time and rematch each hand over to one clock',()=>{
-  const {$,panel,start,frame,key,frames,log}=session();
+  const {$,panel,start,frame,key,frames,log,finishSequence}=session();
   const m=start();
   key('KeyL');
   frame();
+  assert.ok(log.match.delivery);
+  finishSequence();
   Object.assign(m.ball,{x:52.55,z:0,y:.75,vx:22,vy:0,vz:0});
   frame();
   assert.equal(m.phase,'goal');
   assert.equal($('#goals').textContent,'1 – 0');
-  for(let i=0;i<15 && !panel.open;i++) frame(100);
+  const clock=m.clock;
+  assert.equal(log.match.scene.kind,'goal');
+  frame(100);
+  assert.ok(log.match.ball.x>m.ball.x+.8);
+  frame(100);
+  assert.ok(log.match.net);
+  assert.ok(!panel.open);
+  $('#pause').onclick();
+  assert.match(panel.innerHTML,/Match paused/);
+  $('#resume').onclick();
+  assert.equal(log.match.scene.kind,'goal');
+  finishSequence();
+  assert.equal(m.clock,clock);
+  assert.deepEqual(m.score,[1,0]);
   assert.match(panel.innerHTML,/Goal!/);
   assert.equal(frames.size,0);
   $('#resume').onclick();
   assert.equal(m.restart.team,1);
   m.clock=2700;
   frame();
+  assert.equal(log.match.scene.kind,'halftime');
+  finishSequence();
   assert.match(panel.innerHTML,/Half-time/);
   $('#resume').onclick();
   assert.equal(m.half,2);
   m.clock=5400;
   frame();
+  assert.equal(log.match.scene.kind,'fulltime');
+  finishSequence();
   assert.match(panel.innerHTML,/Full-time · Victory/);
   assert.doesNotMatch(panel.innerHTML,/id="subs"/);
   $('#resume').onclick();
@@ -385,19 +412,26 @@ test('goal celebration, half-time, full-time and rematch each hand over to one c
 });
 
 test('set-piece camera follows a cross until the next touch then restores the preferred view',()=>{
-  const {$,start,frame,key,log}=session();
+  const {$,start,frame,key,log,finishSequence}=session();
   const m=start();
   key('KeyU');
   assert.equal($('#camera span').textContent,'Wide');
   key('KeyL');
   frame();
+  finishSequence();
   // A deflection from the opposition crosses their own goal line.
   Object.assign(m.ball,{last:14,x:52.55,z:12,y:.75,vx:22,vy:0,vz:0});
   frame();
+  assert.equal(log.match.scene.kind,'corner');
+  assert.equal(log.view.camera,'wide');
+  assert.equal($('#restart').hidden,true);
+  finishSequence();
   assert.equal($('#camera span').textContent,'Close');
   assert.match($('#restart span').textContent,/Height 42%/);
   key('KeyK');
   frame();
+  assert.ok(log.match.delivery);
+  finishSequence();
   assert.equal(log.view.strike.kind,'corner');
   assert.equal(log.view.camera,'close');
   m.control(m.players[13]);
@@ -420,7 +454,7 @@ test('losing the graphics context pauses until the restored field can resume',()
 });
 
 test('touch sticks ignore a second pointer and lost capture cancels a pass',()=>{
-  const {$,start,button,frame}=session({touch:true});
+  const {$,start,button,frame,finishSequence}=session({touch:true});
   const m=start();
   assert.equal($('#restart span').textContent,'Tap Pass to start');
   const stick=$('#stick'),thumb=$('#stick i');
@@ -442,6 +476,7 @@ test('touch sticks ignore a second pointer and lost capture cancels a pass',()=>
   pass.onlostpointercapture({pointerId:4});
   frame();
   assert.equal(m.phase,'play');
+  finishSequence();
   assert.equal(button('l2').textContent,'Shield');
   m.control(m.players[14]);
   frame();
@@ -544,8 +579,9 @@ test('the same kick-off reaches the same 60 Hz tick across display refresh rates
     for(let i=0;i<hz;i++) frame(1000/hz);
     // Sample just past the tick boundary to avoid floating-point rounding at 1 s.
     frame(1);
-    assert.ok(Math.abs(m.time-1)<1e-9);
-    assert.equal(m.clock,30);
+    // The first 14 display ticks belong to the taker's approach.
+    assert.ok(Math.abs(m.time-46/60)<1e-9);
+    assert.equal(m.clock,23);
     assert.equal(m.ball.owner,m.selected);
     const state={ball:m.ball,players:m.players.map(p=>[p.x,p.z,p.stamina])};
     if(reference) assert.deepEqual(state,reference);

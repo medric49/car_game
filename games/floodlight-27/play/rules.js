@@ -54,6 +54,7 @@
         if (p.team !== team && distance(p,0,0) < 9.15) p.x = d * 9.4;
       }
       place(nearest(allies, 0, 0), -d * 4.6, d * 2.4);
+      facing = Math.atan2(d * 2.4,-d * 4.6);
     } else if (kind === 'penalty') {
       // Both teams line up outside the box, arc and penalty mark.
       if (keeper) place(keeper, d * X, 0);
@@ -141,8 +142,11 @@
       this.penalty = null;
     }
 
-    restart(kind, team, x = 0, z = 0, reason = '') {
+    restart(kind, team, x = 0, z = 0, reason = '', incident) {
       const m = this.m;
+      // The broadcast needs the last live positions before cards remove
+      // players and the referee sets up the new formation.
+      if (kind !== 'kickoff') this.onStop?.(kind,reason,incident);
       this.clear();
       const sanctions = this.cards();
       if (m.abandoned) return;
@@ -229,7 +233,7 @@
     flag(p) {
       const stats = this.m.stats[p.team];
       stats.offsides = (stats.offsides || 0) + 1;
-      this.restart('indirect', 1-p.team,p.x,p.z,'Offside');
+      this.restart('indirect', 1-p.team,p.x,p.z,'Offside',{offender:p.id});
       return false;
     }
 
@@ -276,14 +280,14 @@
           this.direct.team = p.team;
         } else if (this.direct.id !== p.id) this.direct = null;
         else if (this.direct.kind !== 'drop') {
-          this.restart('indirect', 1-p.team, p.x,p.z, 'Double touch');
+          this.restart('indirect', 1-p.team, p.x,p.z, 'Double touch',{offender:p.id});
           return false;
         }
       }
       if (this.offside.has(p.id)) return this.flag(p);
       if (kind === 'catch' && !this.canHandle(p)) {
         if (p.role === 'GK' && box(b.x,b.z,m.dir(p.team))) {
-          this.restart('indirect',1-p.team,b.x,b.z,'Illegal handling');
+          this.restart('indirect',1-p.team,b.x,b.z,'Illegal handling',{offender:p.id});
         } else this.handball(p,true);
         return false;
       }
@@ -348,7 +352,7 @@
       const prevented = t > 0 && t < 1 && Math.abs(b.z + b.vz*t) < GOAL && b.y + b.vy*t - 4.905*t*t < BAR;
       if (prevented) this.pending.push({player:p,red:deliberate || !penalty});
       m.stats[p.team].fouls++;
-      this.restart(penalty ? 'penalty' : 'free', 1-p.team,b.x,b.z, 'Handball');
+      this.restart(penalty ? 'penalty' : 'free', 1-p.team,b.x,b.z, 'Handball',{offender:p.id});
       return true;
     }
 
@@ -371,7 +375,8 @@
         m.say('Advantage',1.5);
         return false;
       }
-      this.restart(penalty ? 'penalty' : 'free',team,x,z,'Foul');
+      this.restart(penalty ? 'penalty' : 'free',team,x,z,'Foul',
+        {offender:offender.id,victim:victim.id,severity});
       return true;
     }
     recall() {
@@ -404,6 +409,7 @@
         this.restart('throw',1-last.team,x,b.z,'Throw-in');
       } else if (goal && (!this.direct || (this.direct.team === attack &&
           !['throw','indirect','drop'].includes(this.direct.kind)))) {
+        this.onStop?.('goal');
         this.cards();
         if (m.abandoned) return true;
         this.clear();
@@ -438,6 +444,7 @@
 
     endHalf() {
       const m = this.m;
+      if (m.phase !== 'goal') this.onStop?.(m.half === 1 ? 'halftime' : 'fulltime');
       this.clear();
       this.cards();
       if (m.abandoned) return;
