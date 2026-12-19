@@ -27,15 +27,17 @@ Skills affect both teams. Acceleration matters in the first few steps, while spr
 
 Select **Team tactics** before kick-off or while paused. Pick a **Build-up style** and a **Defensive style**, then select **Apply tactics**. Closing the dialog discards the draft. The pitch preview uses the current shirt numbers and illustrates each shape attacking from left to right. Your choices apply to your team, take effect when play resumes and persist in this browser when local storage is available. Both styles start on **Balanced**.
 
-These choices adjust your 4-3-3 as play develops. You can still call a specific run, change mentality or order a team press.
+**Watch for a raised hand.** A teammate who sees a clear passing lane can signal briefly. Aim towards them and tap **L** for a ground pass with the default controls. You decide whether to play it. A defender can still close the gap. You can also send a runner, call someone short or use player lock. Those instructions take priority.
+
+The 4-3-3 gives teammates starting positions. As you carry the ball they look for different passing angles, step away from markers and sometimes stop in open space so you can move past them. Vision helps a player anticipate where defenders will move. Positioning influences runs between defenders and the margin a runner leaves to stay onside. Reactions affect how quickly players recognize an opening. Pace and remaining energy influence who can make a burst.
 
 | Build-up style | What to expect |
 | --- | --- |
-| Balanced | A mix of forward runs and nearby passing options. |
-| Short passing | Teammates move closer to form triangles and offer quick passes. |
-| Counter | For six seconds after regaining possession, forwards break into space while the fullbacks stay deeper. |
-| Fast build-up | Midfielders and fullbacks push forward early, which can tire them out. |
-| Slow build-up | Players offer return passes behind the ball and wait for a good opening. |
+| Balanced | Look for two nearby options and a run ahead. Cut inside with a winger to open the flank for a fullback. |
+| Short passing | Up to three teammates come closer and stagger their runs to form triangles. |
+| Counter | For six seconds after a regain, forwards break into space and fullbacks stay deeper. A midfielder offers a shorter pass if the first route closes. |
+| Fast build-up | Midfielders and fullbacks push forward early. A second player can check back if the carrier comes under pressure. |
+| Slow build-up | Players hold open positions and offer return passes, letting you switch sides before going forward. |
 
 | Defensive style | What to expect |
 | --- | --- |
@@ -135,6 +137,7 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 - `play/teams.js` defines the roster and deterministic appearance, crest and kit generation.
 - `play/ratings.js` defines the positions and skill groups. Each player's `primaryPosition` and `position` identify their natural role. The `ratings` object holds the group averages and `attributes` holds the skills. The match tracks `assignedPosition` and `role` separately. Profile generation uses a separate random sequence from match decisions.
 - `play/match.js`, `play/ai.js`, `play/keeper.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
+- `play/support.js` coordinates off-ball movement. It scores passing lanes and space at the receiving end, accounting for the spots other runners have chosen. A preference taken from the match seed breaks close decisions without consuming the random numbers for kicks and tackles. The design draws on the attacking movement goals in [EA's FC 26 gameplay notes](https://www.ea.com/games/ea-sports-fc/fc-26/news/pitch-notes-fc26-gameplay-deep-dive). Floodlight uses its own movement rules and weights.
 - `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2.
 - `play/menus.js` renders the controls editor. `play/keymap.js` maps physical keyboard codes to virtual buttons and stores custom layouts and the active scheme in `floodlight.controls.v1`. `play/input.js` resolves context, holds, combinations and camera-relative aim. `play/gestures.js` interprets right-stick sequences in the player's local frame.
 - `play/ui.js`, `play/menus.js`, `play/hud.js` and `play/audio.js` handle the browser session.
@@ -143,5 +146,7 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. [Session tests](tests/session.test.js) run the menus, controls, HUD and match loop with a manual clock, including kick-off at four display refresh rates, goals, half-time and rematches. [Renderer tests](tests/renderer.test.js) check camera projections and draw calls. [Audio tests](tests/audio.test.js) check crowd and event scheduling without speakers.
 
 [Roster tests](tests/ratings.test.js) check every player. [Pitch drills](tests/attribute-play.test.js) compare sprint distances across teams and use the same seeds to measure how a single skill changes shooting and tackling outcomes. The AI and goalkeeper suites check decisions and saves at equal overall ratings.
+
+[Support tests](tests/support.test.js) cover passing angles, signals, runs, manual instructions and replay consistency. Run `node games/floodlight-27/tests/support-drill.cjs` to compare all five styles. Pass another checkout's root path as an argument to run the same drill against it. The drill samples 320 situations per style across both halves, with tackles withheld during the carry. It tries directional ground passes of 3–19 metres using normal match physics and counts clean receptions with at least 1.8 metres of space. The results measure how many passing options the carrier has in those situations.
 
 See [local verification](../../README.md#local-verification) for coverage and browser commands. The shared Chromium suite runs [the football checks](tests/browser.cjs) against the Node server or the exported site.

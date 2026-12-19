@@ -89,6 +89,40 @@ test('short passing creates different angles on both sides of an advancing carri
   }
 });
 
+test('a midfielder holds open space as the carrier advances, then moves away from a marker',()=>{
+  for(const half of [1,2]) {
+    const m=fixture({half}), d=m.dir(0);
+    for(const id of [5,7]) m.players[id].x=3*d;
+    m.ai.update();
+    const {x,z}=m.ai.attack.targets.get(7);
+    m.players[6].x=m.ball.x=d;
+    decide(m,.21);
+    const held=m.ai.attack.targets.get(7);
+    assert.ok(Math.hypot(held.x-x,held.z-z)<.1);
+    Object.assign(m.players[15],{x,z});
+    decide(m,.42);
+    const next=m.ai.attack.targets.get(7);
+    assert.ok(Math.hypot(next.x-x,next.z-z)>4);
+  }
+});
+
+test('pressure after a regain makes midfielders check back on both sides of a fast attack',()=>{
+  for(const half of [1,2]) for(const buildUp of ['fast','counter']) {
+    const m=fixture({buildUp,half}), d=m.dir(0);
+    m.ball.owner=15;
+    m.ai.update();
+    m.ball.owner=6;
+    for(const id of [5,7]) m.players[id].x=3*d;
+    m.ai.update();
+    assert.ok(m.ai.input(m.players[5]).x*d>0);
+    Object.assign(m.players[14],{x:2*d,z:.5*d});
+    decide(m,.25);
+    const left=m.ai.input(m.players[5]), right=m.ai.input(m.players[7]);
+    assert.ok(left.x*d<0 && left.z*d>0);
+    assert.ok(right.x*d<0 && right.z*d<0);
+  }
+});
+
 test('an unmarked fullback overlaps a winger cutting in, with cover and energy to spare',()=>{
   function run(buildUp,half,stamina=1) {
     const m=fixture({buildUp,half,carrier:10}), d=m.dir(0);
