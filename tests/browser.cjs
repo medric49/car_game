@@ -113,6 +113,9 @@ async function run() {
     await click('next');
     assert.match(await title(),/Lunar Halo/i);
     await page.setViewportSize({width:390,height:844});
+    // CSS hides cards four and five before the resize handler replaces the
+    // desktop cards. Measure the selection only once that replacement ends.
+    await page.locator('#cards .card').nth(3).waitFor({state:'detached'});
     await page.locator('.card[aria-pressed=true]').waitFor();
     assert.equal(await page.locator('.card:visible').count(),3);
     await layout();
