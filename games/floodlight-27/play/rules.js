@@ -11,7 +11,14 @@
   const place = (p,x,z) => { p.x = x; p.z = z; };
   // Pick from the players still on the pitch. A tired specialist can yield
   // to a fresh substitute, and a sent-off specialist is never eligible.
-  function specialist(field, technique, supporting) {
+  function specialist(field, kind, distanceToGoal) {
+    let technique, supporting = 'curve';
+    if (kind === 'penalty') {
+      technique = 'penalties';
+      supporting = 'composure';
+    } else if (kind === 'corner') technique = 'crossing';
+    else if (kind === 'free' && distanceToGoal<=35) technique = 'freeKicks';
+    else return;
     const score = p => (.8*F.ability(p,technique)+.2*F.ability(p,supporting))*(.9+.1*p.stamina);
     return field.reduce((best,p) => score(p)>score(best) ? p : best);
   }
@@ -164,12 +171,9 @@
 
       const taking = m.players.filter(p => p.team === team && !p.red);
       const field = taking.filter(p => p.role !== 'GK');
-      let taker;
+      let taker = specialist(field,kind,Math.hypot(d*X-x,z));
       if (kind === 'goalKick' || (kind === 'drop' && box(x,z,d))) taker = taking.find(p => p.role === 'GK');
       if (kind === 'kickoff') taker = field.find(p => p.slot === 9);
-      if (kind === 'penalty') taker = specialist(field,'penalties','composure');
-      if (kind === 'corner') taker = specialist(field,'crossing','curve');
-      if (kind === 'free' && Math.hypot(d*X-x,z)<=35) taker = specialist(field,'freeKicks','curve');
       if (!taker) taker = nearest(field,x,z);
 
       for (const p of m.players) {
@@ -187,6 +191,20 @@
       setPositions(m,m.restart,taker);
       m.say([reason,sanctions].filter(Boolean).join(' · '), 2.5);
       return m.restart;
+    }
+
+    // A substitution can remove the taker or introduce a better one. Trade
+    // places without resetting the user's aim, the timer or the stoppage.
+    refreshTaker(team) {
+      const m = this.m, r = m.restart;
+      if (r?.team !== team) return;
+      const field = m.players.filter(p => p.team===team && !p.red && p.role!=='GK');
+      const next = specialist(field,r.kind,Math.hypot(m.dir(team)*X-r.x,r.z));
+      if (!next || next.id===r.taker) return;
+      const former = m.players[r.taker];
+      for (const key of ['x','z','angle']) [former[key],next[key]] = [next[key],former[key]];
+      r.taker = next.id;
+      if (team===0) m.selected = next.id;
     }
 
     // The offside snapshot is taken at the pass, and enforced at involvement.

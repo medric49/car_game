@@ -345,6 +345,7 @@
       Object.assign(p, replacement, {attributes:{...replacement.attributes}}, F.Duels.fresh(),
         {role, yellow:0, travel:0, cooldown:0, skillTime:0, action:'', anim:0});
       F.Fitness.reset(p);
+      this.rules.refreshTaker(team);
       // A CPU change must not hide the referee's explanation of the stoppage.
       if (!team || !this.notice) this.say(replacement.name + ' on for ' + oldName);
       return true;

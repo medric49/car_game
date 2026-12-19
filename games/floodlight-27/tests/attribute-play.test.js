@@ -233,6 +233,28 @@ test('corners, direct free kicks and penalties go to an available specialist in 
   }
 });
 
+test('changing a set-piece taker at a stoppage keeps the clock, lineup and award intact',()=>{
+  for (const [kind,key] of [['corner','crossing'],['free','freeKicks'],['penalty','penalties']]) {
+    const {m} = drill();
+    for (const q of m.players) q.attributes[key] = q.id===2 ? 100 : q.id===3 ? 85 : 0;
+    const r = m.rules.restart(kind,0,28,10);
+    const place = p=>[p.x,p.z,p.angle];
+    const before = m.players.map(place);
+    const stoppage = m.stoppage;
+    r.elapsed = 2;
+    assert.equal(r.taker,2);
+    assert.ok(m.substitute(0,2,0)); // Reserve keeper has low outfield technique.
+    assert.equal(r.taker,3);
+    assert.equal(m.selected,3);
+    assert.equal(m.restart,r);
+    assert.equal(r.elapsed,2);
+    assert.equal(m.stoppage,stoppage);
+    assert.equal(m.stats[0].corners,kind==='corner' ? 1 : 0);
+    [before[2],before[3]] = [before[3],before[2]];
+    assert.deepEqual(m.players.map(place),before);
+  }
+});
+
 test('changing ends rotates a complete curling free kick without changing the result',()=>{
   function attempt(half) {
     const {m,b} = drill();
