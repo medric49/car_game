@@ -506,6 +506,20 @@
       Object.assign(b,{owner:null,last:p.id,vx:Math.cos(angle)*speed,vz:Math.sin(angle)*speed,
         vy:vertical,curl,target:target?.id ?? null});
       this.releasedAt = this.time;
+      if(r?.wall && shot){
+        // Time the pose to the crossing of the 9.4 m wall. Keep the landing
+        // independent of possession and deflections at the point of impact.
+        const arrival=-Math.log1p(-drag*9.4/speed)/drag;
+        const height=b.y+(vertical-.5*gravity*arrival)*arrival;
+        const facing=Math.atan2(-r.z,dir*52.5-r.x);
+        if(height>.9 && Math.cos(angle+.5*curl*arrival-facing)>.98){
+          for(const id of r.wall){
+            const defender=this.players[id];
+            defender.wallAt=this.time+arrival;
+            defender.wallFacing=defender.angle;
+          }
+        }
+      }
       this.penalty = penalty ? {team:p.team, saveSide:this.saveSide || 0} : null;
       p.angle = angle;
       // Plant behind the actual delivery, including short corners and

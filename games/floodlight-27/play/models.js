@@ -345,8 +345,14 @@
     const smother=pose('smother',ease(2*(1-phase)));
     const bowl=pose('bowl',ease(1-phase)), hurl=pose('hurl',ease(1-phase));
     const jump=pose('head');
-    const wall=(restart?.kind==='free' || restart?.kind==='indirect') && !keeper &&
-      restart.team!==p.team && Math.hypot(p.x-restart.x,p.z-restart.z)<9.6;
+    // Absorb takeoff and landing at the knees. A headed block stays in
+    // the same jump even if the ball has already deflected away.
+    const block=p.action==='head' && p.anim>0 && p.wallAt!=null &&
+      Math.abs(t-p.wallAt-(p.duration-p.anim))<.24;
+    const offset=(live || m.phase==='goal') && p.wallAt!=null && (!p.anim || block) && !p.duelTime ? t-p.wallAt : 1;
+    const wall=restart?.wall?.includes(p.id) ? 1 : ease((.39-offset)/.15);
+    const hop=max(0,.27-4.905*offset*offset);
+    const bend=.08*max(0,1-((Math.abs(offset)-.305)/.07)**2);
     const throwing=waiting?1:pose('throw',1-phase);
     const caught=keeper && p.held;
     const reaction=type=>p.reaction===type ? ease(p.reactionWeight) : 0;
@@ -372,6 +378,7 @@
     const struggle=jostle+brace+stumble;
     const speed=Math.hypot(p.vx,p.vz);
     const moving=sat(speed/1.9)*(1-slide)*(1-fall)*(1-save)*(1-throwing)*(1-smother)*
+      (1-ease((.30-Math.abs(offset))/.07))*
       (1-.92*max(windup,contact,kick,active,poke,bowl,hurl));
     const running=sat((speed-1.8)/6)*moving;
     const exertion=live && !keeper ? 1-max(active,poke,kick,contact,slide,fall,save,jump,struggle) : 0;
@@ -390,12 +397,14 @@
     const bounce=-moving*cos(cycle*2)*(.014+.025*running+.012*sprint)*(1-.45*fatigue);
     const crouch=keeper&&!caught&&!cheer&&m.phase!=='goal' ? .102*(1-max(hurl,bowl,contact)) :
       max(.097*jockey,.089*shield,.05*strafe,live && p.controlled ? .035 : 0)*(1-.73*struggle);
-    const ground=.918-crouch+bounce-.056*running-(move ? move.dip*active : 0)
+    const ground=.918-crouch+bounce-.056*running-(move ? move.dip*active : 0)-bend
       -.112*contact-.075*backswing-.173*bowl-.135*poke-.075*jostle-.082*brace
       -.137*stumble-.045*fatigue-.07*recovering-.034*unstable;
     const tilt=-1.47*fall-1.025*smother-(1.53-.67*high)*plunge;
     const bank=sign*((1.56-.69*high)*dive+.24*punch);
-    const c=cos(p.angle),s=sin(p.angle);
+    const turn=(p.wallFacing??p.angle)-p.angle;
+    const facing=wall ? p.angle+wall*Math.atan2(sin(turn),cos(turn)) : p.angle;
+    const c=cos(facing),s=sin(facing);
     // While facing the ball, keep shuffling and back-pedalling feet aligned
     // with actual ground travel rather than the direction of the chest.
     const shuffle=speed>.01 && (keeper || jockey || strafe || shield);
@@ -404,7 +413,7 @@
     const cb=cos(bank),sb=sin(bank),ct=cos(tilt),st=sin(tilt);
     // As the player leaves their feet, rotate the planted foot about the
     // turf instead of blending the height linearly through the grass.
-    const hipY=(ground+breath*.004)*cb*ct+.36*jump+(scorer ? cheer*.09*max(0,breath) : 0)
+    const hipY=(ground+breath*.004)*cb*ct+(block ? 0 : .36*jump)+hop+(scorer ? cheer*.09*max(0,breath) : 0)
       -slide*(ground-.185)-.184*st*(1-smother)+.12*sin(4.55*fall)
       +.245*Math.abs(sb)+(.107+high*.745)*(dive+plunge)*wave+.18*high*plunge*wave
       +punch*(high*1.1-.46)*wave;
@@ -476,9 +485,9 @@
     pivot[1]-=.035*fatigue+.014*recovering*(1+breath);
     // Tuck the head away from the point of contact rather than leading with it.
     pivot[2]-=side*(.117*jostle+.096*brace);
-    const look=m.ball?Math.atan2(m.ball.z-p.z,m.ball.x-p.x)-p.angle:0;
+    const look=m.ball?Math.atan2(m.ball.z-p.z,m.ball.x-p.x)-facing:0;
     const nod=.28*fatigue+.27*stumble+.19*jostle+.14*shield+.096*sprint-.28*jump
-      +.44*dejected+.21*disbelief+.18*recoil-.15*cheer;
+      +.44*dejected+.21*disbelief+.18*recoil-.15*cheer+.4*hop;
     head(mesh,world,pivot,.4*sin(look)+twist*.45,nod,skin,hair,identity%6,detail);
 
     const shoeColor=['#ff733d',dark,'#eff5ef','#b6f34a','#15c7fc','#f8e555'][identity%6];
@@ -584,7 +593,6 @@
       const elbow=add(shoulder,[.297*sin(upper),-.297*cos(upper),i*spread]);
       const wrist=add(elbow,[.249*sin(lower),-.249*cos(lower),i*(crouch-.018)]);
       let end=wrist;
-      if(wall) end=i===1 && identity%2===0 ? [.192,.385,-.057] : [.172,.014,i*.045];
       if(recovering) end=mix(end,[.23,-.144,.158*i],recovering);
       if(backswing) end=mix(end,add(shoulder,i===1 ? [-.32,-.21,.38] : [.35,.01,-.45]),backswing);
       if(calling && i===(identity%2 ? -1 : 1)){
@@ -629,6 +637,7 @@
       }
       if(appeal) end=mix(end,add(shoulder,[.34,.01+.065*breath,i*.44]),appeal);
       if(recoil) end=mix(end,add(shoulder,[.22,-.19,-i*.12]),recoil);
+      if(wall) end=mix(end,i===1 && identity%2===0 ? [.226,.448,-.057] : [.172,.014,i*.045],wall);
       if(disbelief){
         end=mix(end,add(pivot,[.005,.08,i*.156]),disbelief);
         end[2]+=i*.31*sin(PI*disbelief);
@@ -643,7 +652,7 @@
       if(punch) end=mix(end,[.43,-.09+high*.97,.122*i+.17*sign],punch);
       if(fall) end=mix(end,[.114,.66,i*.364],fall);
       if(slide) end=mix(end,i===1?[-.677,.009,.304]:[-.074,.53,-.583],slide);
-      const pole=hurl && i===1 ? [-.6,.33,.96] : [-1,-.25,i*.52];
+      const pole=hurl && i===1 ? [-.6,.33,.96] : [-1+1.27*wall,-.25-.55*wall,i*(.52+.36*wall)];
       const joint=hinge(shoulder,end,pole,.302);
       const sleeve=keeper?shirt:skin, armMat=keeper?0:1;
       const cuff=p.slot===6 && i===-1 ? '#fcd544' : trim;
