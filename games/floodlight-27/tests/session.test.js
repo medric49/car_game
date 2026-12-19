@@ -5,7 +5,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-for(const file of ['teams','rules','ai','match','audio','renderer']) require('../play/'+file+'.js');
+for(const file of ['teams','rules','ai','match','audio','models','renderer']) require('../play/'+file+'.js');
 
 class Element extends EventTarget {
   dataset={};
@@ -149,6 +149,82 @@ test('team cycling skips the opponent, and search ignores case and accents',()=>
   $('#results').onclick({target});
   assert.equal(pick[1].code,'GAB');
   assert.equal(panel.open,false);
+});
+
+test('both squads show the complete ratings for every starter and substitute',()=>{
+  const {$,api,panel}=session();
+  for (const [side,team] of [['home',api.menu.pick[0]],['away',api.menu.pick[1]]]) {
+    const kits=api.kits(...api.menu.pick), index=api.menu.pick.indexOf(team);
+    $('#'+side).querySelector('.squad').onclick();
+    assert.equal(panel.querySelectorAll('[data-profile]').length,23);
+    panel.querySelector('[data-profile="0"]').onclick();
+    for (const p of team.squad) {
+      const html=panel.innerHTML;
+      const kit=p.position==='GK'?api.keeperKit({kits},index):kits[index];
+      assert.ok(html.includes('--kit:'+kit.primary));
+      assert.ok(html.includes(p.name) && html.includes(team.name));
+      assert.ok(html.includes(`<b>${p.rating}</b> OVR`));
+      assert.ok(html.includes(p.primaryPosition));
+      assert.ok(html.includes(`<b>${p.position}</b> ${FL.positions[p.position].name}`));
+      assert.doesNotMatch(html,/Playing at|undefined|NaN/);
+      assert.equal(panel.querySelectorAll('[data-group]').length,7);
+      assert.equal(panel.querySelectorAll('[data-attribute]').length,34);
+      for (const {code,name,fields} of FL.attributeGroups) {
+        assert.ok(html.includes(`<small>${code}</small> ${name}<b>${p.ratings[code]}</b>`));
+        for (const [key,label] of Object.entries(fields)) {
+          assert.ok(html.includes(`<dt>${label}</dt><dd data-attribute="${key}">${p.attributes[key]}</dd>`));
+        }
+      }
+      $('#nextPlayer').onclick();
+    }
+    assert.ok(panel.innerHTML.includes(team.squad[0].name));
+    $('#prevPlayer').onclick();
+    assert.ok(panel.innerHTML.includes(team.squad.at(-1).name));
+    $('#dismiss').onclick();
+    assert.ok(panel.classList.has('lineup'));
+    $('#dismiss').onclick();
+    assert.equal(panel.open,false);
+  }
+});
+
+test('inspecting profiles preserves a pending substitution and the squad scroll position',()=>{
+  const {$,panel,start,key,frame}=session();
+  const m=start(), replacement=m.bench[0][1];
+  m.players[2].red=true;
+  $('#pause').onclick();
+  $('#subs').onclick();
+  assert.doesNotMatch(panel.innerHTML,/data-out="2"/);
+  panel.querySelector('[data-profile="2"]').onclick();
+  assert.match(panel.innerHTML,/Sent off/);
+  $('#dismiss').onclick();
+  panel.querySelector('[data-out="9"]').onclick();
+  panel.scrollTop=320;
+  panel.querySelector('[data-profile="12"]').onclick();
+  assert.ok(panel.innerHTML.includes(replacement.name));
+  panel.oncancel(new Event('cancel',{cancelable:true}));
+  assert.equal(panel.scrollTop,320);
+  assert.match(panel.innerHTML,/Choose a replacement/);
+  assert.equal(m.subs[0],0);
+  panel.querySelector('[data-in="1"]').onclick();
+  assert.equal(m.subs[0],1);
+  assert.equal(panel.querySelectorAll('[data-profile]').length,22);
+  // A left back can be asked to play up front and keeps his own skill profile.
+  m.players[9].assignedPosition='ST';
+  panel.querySelector('[data-profile="9"]').onclick();
+  assert.ok(panel.innerHTML.includes(replacement.name));
+  assert.match(panel.innerHTML,/<b>LB<\/b> Left Back/);
+  assert.match(panel.innerHTML,/Playing at <b>ST<\/b> Striker/);
+  $('#dismiss').onclick();
+  $('#dismiss').onclick();
+  $('#resume').onclick();
+  key('KeyL');
+  frame();
+  $('#pause').onclick();
+  $('#subs').onclick();
+  assert.doesNotMatch(panel.innerHTML,/data-out=|data-in=/);
+  panel.querySelector('[data-profile="9"]').onclick();
+  assert.ok(panel.innerHTML.includes(replacement.name));
+  assert.equal(m.subs[0],1);
 });
 
 test('tactics discard a draft on close and save applied styles for the next match',()=>{

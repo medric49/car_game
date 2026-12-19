@@ -10,10 +10,10 @@
   let closeAction, opener;
   let map;
 
-  function show(title, body, onClose=close) {
+  function show(title, body, onClose=close, tools='') {
     closeAction = onClose;
     if (!panel.open) opener = document.activeElement;
-    panel.innerHTML = `<div class="panel-head"><h2 id="panelTitle">${title}</h2>
+    panel.innerHTML = `<div class="panel-head"><h2 id="panelTitle">${title}</h2>${tools}
       <button class="glass icon" aria-label="Close" id="dismiss">${icon('cross')}</button></div>${body}`;
     $('#dismiss').onclick = onClose;
     if (!panel.open) panel.showModal();
@@ -343,19 +343,25 @@
     };
     render();
   }
+  function shirt(team, number) {
+    return `<span class="jersey"></span><span class="kit-mark"></span>
+      <span class="crest">${F.badge(team)}</span><span class="number">${number}</span>`;
+  }
+  function kitStyle(color) {
+    const [r,g,b] = color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
+    const ink = .3*r+.59*g+.11*b > 160 ? '#091326' : '#fff';
+    return `--kit:${color};--ink:${ink}`;
+  }
   function drawTeams() {
     const kits = F.kits(...pick);
     pick.forEach((t,i) => {
       const side = sides[i], root = $('#'+side);
       const color = kits[i].primary;
-      const [r,g,b] = color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
-      const ink = .3*r+.59*g+.11*b > 160 ? '#091326' : '#fff';
       const cycle = (direction,label) => `<button class="cycle glass icon ${direction}" aria-label="${label} ${side} team">${icon('left')}</button>`;
       root.innerHTML = `<div class="pilot">${icon(i?'ai':'user')}${i?'Away · CPU':'Home · You'}</div>
         <div class="shirts">${cycle('prev','Previous')}
-          <button class="choose" aria-label="Choose ${side} team" style="--kit:${color};--ink:${ink}">
-            <span class="jersey"></span><span class="kit-mark"></span>
-            <span class="crest">${F.badge(t)}</span><span class="number">10</span>
+          <button class="choose" aria-label="Choose ${side} team" style="${kitStyle(color)}">
+            ${shirt(t,10)}
           </button>${cycle('next','Next')}</div>
         <button class="team-name">${t.name} ${icon('down')}</button>
         <button class="squad">${icon('people')} Squad <i>·</i> <b>OVR ${t.rating}</b></button>`;
@@ -407,25 +413,91 @@
     list();
   }
 
+  function showProfile(sheet, index, back, focus) {
+    const {team,side,players,kits} = sheet;
+    const p = players[index], assigned = p.assignedPosition;
+    const kit = (assigned || p.position)==='GK' ? F.keeperKit(sheet,side) : kits[side];
+    const status = p.red?'Sent off':index>=11?'Substitute':p.stamina!=null?'On the pitch':'Starting XI';
+    const category = p.primaryPosition===F.positions[p.position].name ? '' : p.primaryPosition+' · ';
+    const position = code => `<b>${code}</b> ${F.positions[code].name}`;
+    const group = ({code,name,fields}) => `
+      <section class="rating-group" data-group="${code}">
+        <h3><small>${code}</small> ${name}<b>${p.ratings[code]}</b></h3>
+        <div class="meter"><i style="width:${p.ratings[code]}%"></i></div>
+        <dl>${Object.entries(fields).map(([key,label])=>
+          `<div><dt>${label}</dt><dd data-attribute="${key}">${p.attributes[key]}</dd></div>`).join('')}</dl>
+      </section>`;
+    const [pace,...others] = F.attributeGroups;
+    panel.classList.add('profile');
+    show(p.name,`<div class="profile-grid">
+      <div class="player-overview"><section class="player-card" style="${kitStyle(kit.primary)}">
+        <div class="player-kit">${shirt(team,p.number)}</div>
+        <div class="overall"><b>${p.rating}</b> OVR</div>
+        <strong>${team.name}</strong>
+        <div class="player-position">${position(p.position)}</div>
+        <small>${category}${status}</small>
+        ${assigned && assigned!==p.position?`<div class="assignment">Playing at ${position(assigned)}</div>`:''}
+      </section>${group(pace)}</div>${others.map(group).join('')}</div>`,()=>{
+        panel.classList.remove('profile');
+        back(index);
+      },`<div class="browse-players">
+        <button class="glass icon" id="prevPlayer" aria-label="Previous player">${icon('left')}</button>
+        <span>${index+1} / ${players.length}</span>
+        <button class="glass icon" id="nextPlayer" aria-label="Next player">${icon('left')}</button>
+      </div>`);
+    $('#dismiss').setAttribute('aria-label','Back to squad');
+    $('#dismiss').innerHTML=icon('left')+'<span>Squad</span>';
+    for (const [id,step] of [['prevPlayer',-1],['nextPlayer',1]]) {
+      $('#'+id).onclick = () => showProfile(sheet,(index+step+players.length)%players.length,back,id);
+    }
+    if (focus) $('#'+focus).focus({preventScroll:true});
+  }
+
   function squad(side, m=null, back=close, outgoing=null) {
-    const t = pick[side], changes = m?.canSub(side);
+    const t = m?.teams[side] ?? pick[side], changes = m?.canSub(side);
     const starters = m ? m.players.filter(p=>p.team===side) : t.squad.slice(0,11);
     const bench = m ? m.bench[side] : t.squad.slice(11);
     function roster(title, players, type) {
-      return `<h3>${title}</h3><div class="roster">${players.map((p,i) => {
-        const item = `<em>${p.role}</em><span>${p.number} &nbsp;${p.name}</span>
-          ${p.red?'<small class="red">Off</small>':p.yellow?'<small class="yellow">YC</small>':''}
-          ${p.stamina!=null && !p.red?`<small class="readings"><span>${Math.round(p.stamina*100)}%</span><span>${Math.round(p.sprintEnergy*100)}%</span></small>`:''}<b>${p.rating}</b>`;
-        return changes && !p.red ? `<button class="row" data-${type}="${i}" ${outgoing===i && type==='out'?'aria-pressed="true"':''}
-          ${type==='in' && outgoing==null?'disabled':''}>${item}</button>` : `<div class="row">${item}</div>`;
-      }).join('')}</div>`;
+      const first = type==='out';
+      return `<section><h3>${title}</h3><div class="roster">${players.map((p,i) => {
+        const slot = p.assignedPosition || p.position;
+        const label = [`View ${p.name}`,F.positions[slot].name,`${p.rating} overall`];
+        if (p.red || p.yellow) label.push(p.red?'Sent off':'Yellow card');
+        const fitness = p.stamina!=null && !p.red;
+        const stamina = fitness && Math.round(p.stamina*100), sprint = fitness && Math.round(p.sprintEnergy*100);
+        if (fitness) label.push(`${stamina}% stamina`,`${sprint}% sprint`);
+        return `<div class="squad-row">
+          <button class="row" data-profile="${first?i:starters.length+i}" aria-label="${label.join(', ')}">
+            <em>${slot}</em><small>${p.number}</small><span>${p.name}</span>
+            ${p.red?'<small class="red">Off</small>':p.yellow?'<small class="yellow">YC</small>':''}
+            ${fitness?`<small class="readings"><span>${stamina}%</span><span>${sprint}%</span></small>`:''}
+            <b>${p.rating}</b>${icon('left')}
+          </button>
+          ${changes && !p.red?`<button class="sub-action" data-${type}="${i}" aria-label="Sub ${type} ${p.name}"
+            ${first?`aria-pressed="${outgoing===i}"`:outgoing==null?'disabled':''}>Sub ${type}</button>`:''}
+        </div>`;
+      }).join('')}</div></section>`;
     }
     const tip = outgoing!=null?`Choose a replacement for ${starters[outgoing].name}.`:
-      changes?'Select a player on the pitch, then a substitute.':
+      changes?'Choose Sub out, then Sub in.':
       m?.phase==='play'?'Make substitutions at a stoppage or half-time.':'No substitutions available.';
-    show(t.name, (m?`<p>${m.subs[side]} / ${m.subLimit} substitutions used. ${tip}</p>
-      <div class="readings legend"><span>Stamina</span><span>Sprint</span></div>`:'') +
-      roster(m?'On the pitch':'Starting XI',starters,'out') + roster('Substitutes',bench,'in'),back);
+    panel.classList.add('lineup');
+    show(F.badge(t)+t.name,`
+      ${m?`<p>${m.subs[side]} / ${m.subLimit} substitutions used. ${tip}</p>`:''}
+      <div class="squad-note">Select a player to view ratings.
+        ${m?'<div class="readings"><span>Stamina</span><span>Sprint</span></div>':''}</div>
+      <div class="squad-lists">${roster(m?'On the pitch':'Starting XI',starters,'out')}${roster('Substitutes',bench,'in')}</div>`,
+      ()=>{panel.classList.remove('lineup');back();});
+    for (const button of panel.querySelectorAll('[data-profile]')) button.onclick = () => {
+      const index=Number(button.dataset.profile), scroll=panel.scrollTop;
+      panel.classList.remove('lineup');
+      const sheet = {team:t,side,kits:m?.kits??F.kits(...pick),players:[...starters,...bench]};
+      showProfile(sheet,index,current=>{
+        squad(side,m,back,outgoing);
+        if (index===current) panel.scrollTop=scroll;
+        panel.querySelector(`[data-profile="${current}"]`).focus({preventScroll:index===current});
+      });
+    };
     for (const button of panel.querySelectorAll('[data-out]')) button.onclick = () => {
       squad(side,m,back,Number(button.dataset.out));
       panel.querySelector('[data-in]').focus();
