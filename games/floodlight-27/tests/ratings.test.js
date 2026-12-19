@@ -58,6 +58,7 @@ test('every player has 34 integer skills and seven headline ratings rounded from
 });
 
 test('position specialities hold across squads and players at the same overall vary individually',()=>{
+  assert.equal(new Set(players.map(p=>JSON.stringify(p.attributes))).size,players.length);
   const at = code => players.filter(p=>p.position===code);
   const mean = (position,key) => {
     const group = at(position);
@@ -69,6 +70,10 @@ test('position specialities hold across squads and players at the same overall v
     ['LB','CB','stamina'], ['RB','CB','stamina'], ['LM','LW','stamina'], ['RM','RW','stamina'],
     ['LW','ST','acceleration'], ['RW','ST','acceleration'], ['GK','CB','gkPositioning']
   ]) assert.ok(mean(specialist,skill)>mean(other,skill)+5,specialist+' '+skill);
+  for (const wing of ['LW','RW']) {
+    assert.ok(mean(wing,'sprintSpeed')>mean('CB','sprintSpeed')+10);
+    assert.ok(mean('CB','defensiveAwareness')>mean(wing,'defensiveAwareness')+30);
+  }
   for (const code of Object.keys(positions)) {
     const peers = at(code).filter(p=>p.rating===78);
     assert.ok(new Set(peers.map(p=>p.ratings.PAC)).size>=3,code+' needs distinct pace profiles');

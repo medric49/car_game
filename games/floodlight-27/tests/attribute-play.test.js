@@ -41,6 +41,25 @@ test('acceleration wins the first steps, sprint speed sets top pace and agility 
   assert.ok(fast.p.angle>slow.p.angle && fast.p.vx<slow.p.vx);
 });
 
+test('the generated wingers outrun centre backs on average in a two-second sprint',()=>{
+  const totals = {LW:0,RW:0,CB:0};
+  for (const [index,home] of FL.teams.entries()) {
+    const away = FL.teams[(index+1)%FL.teams.length];
+    const m = new FL.Match({home,away,minutes:3,seed:42});
+    const runners = m.players.filter(p=>!p.team && Object.hasOwn(totals,p.position));
+    for (const p of runners) p.x = 0;
+    for (let i=0;i<120;i++) {
+      m.time += 1/60;
+      for (const p of runners) m.move(p,{x:1,sprint:true});
+    }
+    for (const p of runners) totals[p.position] += p.x;
+  }
+  const centreBack = totals.CB/(2*FL.teams.length);
+  for (const wing of ['LW','RW']) {
+    assert.ok(totals[wing]/FL.teams.length>centreBack+.5);
+  }
+});
+
 test('endurance conserves match fitness, extends a sprint and improves recovery',()=>{
   const low = sprint({stamina:0},180), high = sprint({stamina:100},180);
   assert.ok(high.p.stamina>low.p.stamina);
