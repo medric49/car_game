@@ -43,9 +43,10 @@ function probe(m,receiver,seed) {
   const trial=new Match({home,away,level:m.level,styles:m.styles,seed});
   Object.assign(trial,{phase:'play',restart:null,half:m.half,clock:m.clock,time:m.time,
     players:m.players.map(p=>({...p})),ball:{...m.ball},selected:m.selected});
-  // Carry over active runs and the counter timer without copying the entire
-  // squad catalogue or pointing the trial's AI back to the original match.
-  Object.assign(trial.ai,structuredClone({...m.ai,m:null}),{m:trial});
+  // The release triggers a fresh plan, but keeps the current counter and fatigue state.
+  trial.ai.possession=m.ai.possession;
+  trial.ai.breakUntil=m.ai.breakUntil;
+  trial.ai.recovering=new Set(m.ai.recovering);
   const p=trial.players[trial.ball.owner], range=distance(p,receiver);
   const power=Math.min(1,Math.max(.18,(range-5)/14));
   trial.kick(p,{action:'short',x:(receiver.x-p.x)/range,z:(receiver.z-p.z)/range,power});
