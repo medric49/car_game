@@ -5,6 +5,9 @@ module.exports=async function football(page,home) {
   await page.goto(home);
   const $=selector=>page.locator(selector);
   const click=selector=>$(selector).click();
+  const checkSquadWidth=async()=>assert.ok(await $('#panel').evaluate(dialog=>
+    dialog.scrollWidth<=dialog.clientWidth+1 && dialog.offsetWidth<=innerWidth &&
+    dialog.offsetHeight<=innerHeight),'Squad or player profile exceeds the viewport');
   await click('[data-game="floodlight-27"] a');
   await $('.gallery').waitFor();
   assert.equal(await $('h1').innerText(),'Floodlight 27');
@@ -18,6 +21,26 @@ module.exports=async function football(page,home) {
       assert.ok(rect && rect.x>=0 && rect.y>=0 && rect.x+rect.width<=viewport.width+1 &&
         rect.y+rect.height<=viewport.height+1, key+' outside '+JSON.stringify(viewport));
     }
+    await click(viewport.width===844?'#away .squad':'#home .squad');
+    await checkSquadWidth();
+    assert.equal(await $('[data-profile]').count(),23);
+    const last='[data-profile="22"]';
+    const name=await $(last+' > span').innerText();
+    await click(last);
+    await checkSquadWidth();
+    assert.equal(await $('#panelTitle').textContent(),name);
+    assert.equal(await $('[data-group]').count(),7);
+    const values=await $('[data-attribute]').allTextContents();
+    assert.equal(values.length,34);
+    assert.ok(values.every(value=>/^\d+$/.test(value) && Number(value)<=100));
+    await click('#nextPlayer');
+    assert.match(await $('.player-position').textContent(),/GK Goalkeeper/);
+    await click('#prevPlayer');
+    assert.equal(await $('#panelTitle').textContent(),name);
+    await page.keyboard.press('Escape');
+    await $(last).waitFor();
+    assert.ok(await $(last).evaluate(button=>button===document.activeElement));
+    await click('#dismiss');
     await click('#help');
     const dialog=await $('#panel').boundingBox();
     assert.ok(dialog.x>=0 && dialog.y>=0 && dialog.x+dialog.width<=viewport.width+1 &&
@@ -101,9 +124,17 @@ module.exports=async function football(page,home) {
   await click('#applyPlan');
   await click('#subs');
   assert.equal(await $('.roster .readings').count(),11);
+  await checkSquadWidth();
   await click('[data-out="1"]');
+  const replacement=await $('[data-profile="12"] > span').innerText();
+  await click('[data-profile="12"]');
+  assert.equal(await $('#panelTitle').textContent(),replacement);
+  await click('#dismiss');
+  assert.equal(await $('[data-out="1"]').getAttribute('aria-pressed'),'true');
+  assert.match(await $('#panel p').innerText(),/0 \/ 6/);
   await click('[data-in="1"]');
   assert.match(await $('#panel p').innerText(),/1 \/ 6/);
+  assert.equal(await $('[data-profile="1"] > span').innerText(),replacement);
   await click('#dismiss');
   await click('#resume');
   for (const view of ['Wide','End line','Close','Broadcast']) {
@@ -132,5 +163,5 @@ module.exports=async function football(page,home) {
   assert.equal(await $('#tactics b').textContent(),'Short passes · Deep');
   await click('#back');
   await $('.gallery').waitFor();
-  console.log('Floodlight 27 passed selection, layouts, remapping, substitutions, WebGL kick-off, cameras, goalkeeper control, pause and exit.');
+  console.log('Floodlight 27 passed selection, player profiles, layouts, remapping, substitutions, WebGL kick-off, cameras, goalkeeper control, pause and exit.');
 };
