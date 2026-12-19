@@ -99,6 +99,7 @@
       // Put blockers across the near-post line and leave the far side to the keeper.
       if (distanceToGoal > 11 && distanceToGoal < 35) {
         const wall = rivals.slice().sort((a,b) => distance(a,x,z) - distance(b,x,z)).slice(0,4);
+        r.wall = wall.map(p => p.id);
         for (const [i,p] of wall.entries()) {
           const offset = (i - 1.5) * .72;
           place(p, clamp(x + 9.4 * Math.cos(angle) - offset * Math.sin(angle),-52.25,52.25),
@@ -177,7 +178,8 @@
       if (!taker) taker = nearest(field,x,z);
 
       for (const p of m.players) {
-        Object.assign(p,{vx:0,vz:0,cooldown:0,anim:0,skillTime:0,action:'',held:false});
+        Object.assign(p,{vx:0,vz:0,cooldown:0,anim:0,skillTime:0,action:'',held:false,
+          wallAt:null,wallFacing:null});
       }
       m.callUntil = 0;
       m.caller = null;
