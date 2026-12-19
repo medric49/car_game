@@ -209,7 +209,7 @@ test('inspecting profiles preserves a pending substitution and the squad scroll 
   assert.equal(m.subs[0],1);
   assert.equal(panel.querySelectorAll('[data-profile]').length,22);
   // A left back can be asked to play up front and keeps his own skill profile.
-  m.players[9].assignedPosition='ST';
+  assert.equal(m.players[9].assignedPosition,'ST');
   panel.querySelector('[data-profile="9"]').onclick();
   assert.ok(panel.innerHTML.includes(replacement.name));
   assert.match(panel.innerHTML,/<b>LB<\/b> Left Back/);
@@ -217,6 +217,8 @@ test('inspecting profiles preserves a pending substitution and the squad scroll 
   $('#dismiss').onclick();
   $('#dismiss').onclick();
   $('#resume').onclick();
+  frame();
+  assert.equal($('#footballer span').textContent,'ST · '+replacement.name);
   key('KeyL');
   frame();
   $('#pause').onclick();

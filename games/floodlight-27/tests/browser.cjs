@@ -111,6 +111,7 @@ module.exports=async function football(page,home) {
   assert.equal(await $('#left').innerText(),'GAB');
   assert.match(await $('#restart').innerText(),/Kick-off/);
   assert.match(await $('#restart').innerText(),/Press B to pass/);
+  assert.match(await $('#footballer span').innerText(),/^ST · /);
   assert.equal(await $('#gauges .gauge').count(),22);
   assert.equal(await $('#gauges .meter').count(),44);
   assert.equal(await $('#gauges .selected').count(),1);

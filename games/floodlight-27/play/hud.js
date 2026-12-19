@@ -115,7 +115,7 @@
     const p=m.players[m.selected], r=m.restart;
     if(touch) text($('#touchKeys [data-key="l2"]'),m.players[m.ball.owner]?.team===1?'Jostle':'Shield');
     text(shirt,String(p.number));
-    text(name,(keeper.locked && !r?'GK · ':m.playerLock?'🔒 ':'')+p.name);
+    text(name,(m.playerLock?'🔒 ':'')+p.assignedPosition+' · '+p.name);
     const pt=renderer.screen(p.x,2.78,p.z);
     nodes.nameplate.hidden=!pt || camera==='close' || camera==='end';
     fitness(m,renderer);

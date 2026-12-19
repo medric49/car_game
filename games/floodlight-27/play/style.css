@@ -137,7 +137,8 @@ dialog p{margin-top:1em;color:var(--quiet);line-height:1.55}
 #event:empty{display:none}
 #nameplate{font-size:clamp(10px,.88em,19px);padding:.1em .5em;font-weight:700;white-space:nowrap;transform:translate(-50%,calc(-100% - 10px))}
 #footballer,#hint,#map,#restart{bottom:max(env(safe-area-inset-bottom),var(--inset))}
-#footballer{left:var(--inset);display:grid;grid-template-columns:auto 1fr;gap:.22em .7em;align-items:center;padding:.75em 1em;font-weight:700;min-width:16.7em}
+#footballer{left:var(--inset);display:grid;grid-template-columns:auto 1fr;gap:.22em .7em;align-items:center;padding:.75em 1em;font-weight:700;min-width:16.7em;max-width:30vw}
+#footballer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #footballer strong{grid-row:1/4;display:grid;place-items:center;width:2.15em;aspect-ratio:1;font-size:1.1em;border-radius:.4em;text-shadow:0 1px 4px #000,0 0 3px #000}
 .vitals{display:grid;grid-template-columns:4.3em 1fr 3em;gap:.4em;align-items:center;color:var(--quiet);font-size:.78em}
 .vitals small{font-size:1em;font-weight:550}
