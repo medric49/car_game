@@ -1049,11 +1049,11 @@
         const homeKeeper = p.team===0 && p.role==='GK';
         if (homeKeeper) cmd = this.keeper.command(p,input,cmd);
         else if (this.penalty && p.role === 'GK' && this.penalty.team !== p.team) {
-          cmd = {x:0,z:this.penalty.saveSide,sprint:true};
+          cmd = this.keeper.defendPenalty(p);
         }
         inputs[p.id] = cmd;
         this.move(p,cmd);
-        if (homeKeeper) this.keeper.afterMove(p,input);
+        if (p.role==='GK') this.keeper.afterMove(p,input);
       }
       this.separate();
       const owner = this.players[b.owner];
