@@ -342,7 +342,6 @@
     const waiting=restart?.kind==='throw' && restart.taker===p.id;
     const wall=(restart?.kind==='free' || restart?.kind==='indirect') && !keeper &&
       restart.team!==p.team && Math.hypot(p.x-restart.x,p.z-restart.z)<9.6;
-    const calling=m.phase==='play' && (m.caller===p.id || m.runner===p.id);
     const throwing=waiting?1:pose('throw',1-phase);
     const caught=keeper && p.held;
     const cheer=m.phase==='goal' && p.team===m.scoringTeam;
@@ -352,6 +351,9 @@
     // it points away from the impact, for a challenge it faces the opponent.
     const side=p.duelSide===-1 ? -1 : 1;
     const duelling=live && !keeper && p.duelTime>0;
+    const request=m.caller===p.id || m.runner===p.id ? 1 : sat(p.callForPass??0);
+    const calling=live && !keeper && !duelling && !shield && !jockey &&
+      !(p.anim>0 && p.action) && m.ball?.owner!==p.id ? request : 0;
     const impact=duelling ? sat(1-p.duelTime/(F.Duels?.poseDuration??.45)) : 0;
     const load=duelling ? ease(impact/.24)*ease((1-impact)/.65)*
       (1-max(fall,slide,active,poke,kick,contact,jump)) : 0;
@@ -567,8 +569,14 @@
       const wrist=add(elbow,[.249*sin(lower),-.249*cos(lower),i*(crouch-.018)]);
       let end=wrist;
       if(wall) end=i===1 && identity%2===0 ? [.192,.385,-.057] : [.172,.014,i*.045];
-      if(calling && i===1) end=add(shoulder,[.075,.493,.226+.115*sin(t*11)]);
       if(recovering) end=mix(end,[.23,-.144,.158*i],recovering);
+      if(calling && i===(identity%2 ? -1 : 1)){
+        // Sweep the wrist outside the shoulder on the way up and down. Keep
+        // the hand clear of the head and let the opposite arm pump normally.
+        const raised=add(shoulder,[-.25,.49,i*(.2+.035*sin(t*8+identity))]);
+        end=mix(end,raised,calling);
+        end[2]+=i*.23*sin(PI*calling);
+      }
       if(shield) end=mix(end,add(shoulder,i===-sign?[-.29,-.09,.45*i]:[.26,-.215,.22*i]),shield);
       if(poke) end=mix(end,add(shoulder,i===1 ? [-.31,-.17,.34] : [.16,-.08,-.49]),poke);
       if(struggle) {
