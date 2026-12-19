@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const F = globalThis.FL ??= {};
+  if (typeof module!=='undefined' && module.exports) require('./ratings.js');
+  const {ability} = F;
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
   const still = {x:0,z:0};
@@ -147,7 +149,7 @@
       const m = this.m;
       if (this.dive && p.action==='dive') {
         const t = p.duration-p.anim;
-        const step = Math.max(0,1-t/.4)*8/60;
+        const step = Math.max(0,1-t/.4)*(5.3+3.6*ability(p,'diving'))/60;
         p.x += this.dive.x*step;
         p.z += this.dive.z*step;
       } else if (p.action!=='smother' && p.action!=='dive' && m.ball.owner!==p.id &&
@@ -201,11 +203,12 @@
       b.y = punt ? .65 : high ? 1.8 : .4;
       pose(p,punt?'punt':high?'hurl':'bowl',punt?.64:.54);
       if (punt) {
-        if (input.driven) {
-          b.vy *= .68;
-          b.vx *= 1.24;
-          b.vz *= 1.24;
-        }
+        // Match.kick has solved the arc and aim. A weaker kick travels less
+        // far in that time, even if the keeper picked the right receiver.
+        const pace = (.76+.32*ability(p,'kicking'))*(input.driven ? 1.24 : 1);
+        b.vx *= pace;
+        b.vz *= pace;
+        if (input.driven) b.vy *= .68;
       } else {
         const speed = clamp((high ? 12 : 7)+power*6+range*.22,8,19)*(input.driven?1.28:1);
         b.vx = x*speed;
@@ -223,24 +226,33 @@
           (p.action==='dive' && !manual)) return false;
       const dir = m.dir(p.team);
       const incoming = -dir*b.vx>6;
-      let reach = incoming ? 1.5+p.rating*.005 : 1.05;
+      const diving = ability(p,'diving'), handling = ability(p,'handling');
+      let reach = incoming ? 1.25+.84*diving : 1.05;
       const punch = p.team===0 && this.punchUntil>m.time;
       const grab = p.team===0 && this.grabUntil>m.time;
       const delta = b.z-p.z;
       if (manual) {
         const toward = this.dive.x*(b.x-p.x)+this.dive.z*delta;
         const t = p.duration-p.anim;
-        reach = toward<-.18 ? .4 : .68+1.02*clamp(Math.min(t/.14,(.55-t)/.16),0,1);
+        reach = toward<-.18 ? .4 : .68+(.57+.6*diving)*clamp(Math.min(t/.14,(.55-t)/.16),0,1);
       } else if (m.penalty && m.penalty.team!==p.team) {
-        reach = delta*m.penalty.saveSide>0 ? 2.3 : .65;
+        reach = delta*m.penalty.saveSide>0 ? 1.8+.6*diving : .65;
       } else if (punch || grab) reach = punch ? 1.85 : 1.4;
       else if (p.team===0 && this.locked && incoming) reach = .83;
+      else if (incoming && m.time-m.releasedAt<.3) {
+        // A close strike gives little time to get both hands across. After
+        // 300 ms the keeper has had time to set and can use their full reach.
+        reach -= (1-ability(p,'reflexes'))*.55*(1-(m.time-m.releasedAt)/.3);
+      }
       if (incoming && b.y>1.88) reach -= (b.y-1.88)*.6;
       const range = distance(p,b);
       if (range>reach || (incoming && (b.x-p.x)*dir>.74)) return false;
-      const hard = Math.hypot(b.vx,b.vz)>22;
+      // Even a good catcher may spill a driven strike. A deliberate grab
+      // helps secure it but cannot extend the arms beyond their reach.
+      const speed = Math.hypot(b.vx,b.vz), hard = speed>22;
+      const spill = clamp((grab ? .2 : .5)+(speed-25)*.025+(.75-handling)*.8,.04,.98);
       const parry = punch || manual && (hard || range>1) ||
-        incoming && (range>1.12 || b.y>2 || hard && m.rng()<(grab?.21:.51));
+        incoming && (range>.82+.4*handling || b.y>2 || hard && m.rng()<spill);
       if (!parry) {
         m.control(p,true);
         if (incoming && m.phase==='play') m.say('Keeper gathers',1.3);
