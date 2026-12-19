@@ -312,7 +312,14 @@
     const pose=(action,strength=wave)=>p.action===action && p.anim>0 ? strength : 0;
     // A kick starts at ball contact and finishes with a high follow-through.
     const punt=p.action==='punt', striking=punt || p.action==='kick';
-    const contact=striking ? max(0,1-phase*3.4)**2 : 0;
+    const restart=m.phase==='restart' && m.restart;
+    const waiting=restart?.kind==='throw' && restart.taker===p.id;
+    const gripping=waiting && p.windup>0;
+    // A set piece plants the support foot and loads the other leg. Its
+    // forward swing ends on exactly the first frame of a normal kick.
+    const windup=waiting ? 0 : sat(p.windup??0);
+    const swingThrough=windup*sat(p.swing??0), backswing=windup-swingThrough;
+    const contact=striking ? max(0,1-phase*3.4)**2 : swingThrough;
     const kick=striking ? sin(PI*phase**.55) : 0;
     // The boot goes in early, the weight follows, then the trailing leg
     // catches up. A short hold at full extension separates a tackle from a kick.
@@ -338,20 +345,22 @@
     const smother=pose('smother',ease(2*(1-phase)));
     const bowl=pose('bowl',ease(1-phase)), hurl=pose('hurl',ease(1-phase));
     const jump=pose('head');
-    const restart=m.phase==='restart' && m.restart;
-    const waiting=restart?.kind==='throw' && restart.taker===p.id;
     const wall=(restart?.kind==='free' || restart?.kind==='indirect') && !keeper &&
       restart.team!==p.team && Math.hypot(p.x-restart.x,p.z-restart.z)<9.6;
     const throwing=waiting?1:pose('throw',1-phase);
     const caught=keeper && p.held;
-    const cheer=m.phase==='goal' && p.team===m.scoringTeam;
-    const scorer=cheer && p.id===m.scorer;
+    const reaction=type=>p.reaction===type ? ease(p.reactionWeight) : 0;
+    const cheer=m.scene ? reaction('cheer') : Number(m.phase==='goal' && p.team===m.scoringTeam);
+    const scorer=cheer && m.phase==='goal' && p.id===m.scorer;
+    const appeal=reaction('appeal'), disbelief=reaction('disbelief'), recoil=reaction('recoil');
+    const dejected=reaction('dejected'), rest=reaction('rest');
     const sign=p.side===-1?-1:1;
     // Contact direction is independent of the dominant foot. For a stumble
     // it points away from the impact, for a challenge it faces the opponent.
     const side=p.duelSide===-1 ? -1 : 1;
     const duelling=live && !keeper && p.duelTime>0;
-    const request=m.caller===p.id || m.runner===p.id ? 1 : sat(p.callForPass??0);
+    const request=m.scene ? max(reaction('signal'),p.callForPass||0) :
+      m.caller===p.id || m.runner===p.id ? 1 : sat(p.callForPass??0);
     const calling=live && !keeper && !duelling && !shield && !jockey &&
       !(p.anim>0 && p.action) && m.ball?.owner!==p.id ? request : 0;
     const impact=duelling ? sat(1-p.duelTime/(F.Duels?.poseDuration??.45)) : 0;
@@ -363,7 +372,7 @@
     const struggle=jostle+brace+stumble;
     const speed=Math.hypot(p.vx,p.vz);
     const moving=sat(speed/1.9)*(1-slide)*(1-fall)*(1-save)*(1-throwing)*(1-smother)*
-      (1-.92*max(contact,kick,active,poke,bowl,hurl));
+      (1-.92*max(windup,contact,kick,active,poke,bowl,hurl));
     const running=sat((speed-1.8)/6)*moving;
     const exertion=live && !keeper ? 1-max(active,poke,kick,contact,slide,fall,save,jump,struggle) : 0;
     // The final sprint strides taper with the simulation's coasting speed.
@@ -373,7 +382,7 @@
     const fatigue=exertion*max(.47*ease(1-(p.stamina??1)/.38),
       ease(1-reserve/.32)*(p.exhausted ? 1-.65*coast : .35));
     const sprint=(p.sprinting ? 1 : coast)*running*exertion*(1-fatigue);
-    const recovering=fatigue*(1-moving)*(1-shield)*(1-jockey);
+    const recovering=max(fatigue,rest)*(1-moving)*(1-shield)*(1-jockey);
     const unstable=exertion*ease(1-(p.balance??1)/.72);
     const cycle=TAU*((p.travel||0)/4.1+t*.53)+p.id*2.4;
     const breath=sin(t*3.4+p.id*1.7);
@@ -382,7 +391,7 @@
     const crouch=keeper&&!caught&&!cheer&&m.phase!=='goal' ? .102*(1-max(hurl,bowl,contact)) :
       max(.097*jockey,.089*shield,.05*strafe,live && p.controlled ? .035 : 0)*(1-.73*struggle);
     const ground=.918-crouch+bounce-.056*running-(move ? move.dip*active : 0)
-      -.112*contact-.173*bowl-.135*poke-.075*jostle-.082*brace
+      -.112*contact-.075*backswing-.173*bowl-.135*poke-.075*jostle-.082*brace
       -.137*stumble-.045*fatigue-.07*recovering-.034*unstable;
     const tilt=-1.47*fall-1.025*smother-(1.53-.67*high)*plunge;
     const bank=sign*((1.56-.69*high)*dive+.24*punch);
@@ -395,7 +404,7 @@
     const cb=cos(bank),sb=sin(bank),ct=cos(tilt),st=sin(tilt);
     // As the player leaves their feet, rotate the planted foot about the
     // turf instead of blending the height linearly through the grass.
-    const hipY=(ground+breath*.004)*cb*ct+.36*jump+(scorer ? .09*max(0,breath) : 0)
+    const hipY=(ground+breath*.004)*cb*ct+.36*jump+(scorer ? cheer*.09*max(0,breath) : 0)
       -slide*(ground-.185)-.184*st*(1-smother)+.12*sin(4.55*fall)
       +.245*Math.abs(sb)+(.107+high*.745)*(dive+plunge)*wave+.18*high*plunge*wave
       +punch*(high*1.1-.46)*wave;
@@ -409,13 +418,13 @@
     const lean=.055+.25*running*along+crouch*1.8*(1-save)-.86*slide-.21*kick
       +.15*jump+.49*bowl-.1*hurl+.22*drive-.13*scoop+.36*flair+(move ? move.lean*active : 0)
       +.107*sprint+.12*fatigue+recovering*(.43+.055*breath)+.085*unstable
-      +.18*poke+.1*jostle-.1*brace+.45*stumble;
+      +.18*poke+.1*jostle-.1*brace+.45*stumble+.15*dejected+.12*recoil+.1*backswing;
     const twist=.22*sway-.43*kick-.39*finesse-.26*power+.06*idle*sin(identity)
       +sign*(.56*shield*(1-struggle)+(move ? move.twist*pivotTurn : 0))-.35*hurl+.98*flair
-      +.087*sprint*sway+.49*poke+side*(-.26*jostle-.56*brace+.52*stumble);
+      +.087*sprint*sway+.49*poke+side*(-.26*jostle-.56*brace+.52*stumble)+.44*backswing;
     const leanSide=.035*sway+.14*kick+.16*running*across+.032*idle*breath
       +sign*(.13*shield*(1-struggle)+(move ? move.bank*pivotTurn : 0))-.23*poke
-      +side*(.38*jostle+.32*brace+.42*stumble+.09*unstable);
+      +side*(.38*jostle+.32*brace+.42*stumble+.09*unstable)-.16*backswing;
     const tx=cos(lean),ty=sin(lean),rx=cos(twist),rz=sin(twist);
     const rollCos=cos(leanSide),rollSin=sin(leanSide);
     const build=.94+(identity%7)*.02;
@@ -468,7 +477,8 @@
     // Tuck the head away from the point of contact rather than leading with it.
     pivot[2]-=side*(.117*jostle+.096*brace);
     const look=m.ball?Math.atan2(m.ball.z-p.z,m.ball.x-p.x)-p.angle:0;
-    const nod=.28*fatigue+.27*stumble+.19*jostle+.14*shield+.096*sprint-.28*jump;
+    const nod=.28*fatigue+.27*stumble+.19*jostle+.14*shield+.096*sprint-.28*jump
+      +.44*dejected+.21*disbelief+.18*recoil-.15*cheer;
     head(mesh,world,pivot,.4*sin(look)+twist*.45,nod,skin,hair,identity%6,detail);
 
     const shoeColor=['#ff733d',dark,'#eff5ef','#b6f34a','#15c7fc','#f8e555'][identity%6];
@@ -496,6 +506,12 @@
       if(kickFoot){
         yaw+=.72*finesse+.18*power-.64*flair+.36*poke;
         pitch+=.19*kick+.43*scoop+.09*clearance+.21*poke;
+        if(backswing){
+          ankle[0]-=.74*backswing;
+          ankle[1]+=.45*backswing*backswing;
+          pitch-=1.18*backswing;
+        }
+        if(!punt) ankle[2]-=.035*contact;
         if(punt) ankle=mix(ankle,[.39+.32*kick,(.6+.24*kick)/size-ground,.07],max(contact,kick));
       }
       if(carrying && localBall && swing>0){
@@ -570,6 +586,7 @@
       let end=wrist;
       if(wall) end=i===1 && identity%2===0 ? [.192,.385,-.057] : [.172,.014,i*.045];
       if(recovering) end=mix(end,[.23,-.144,.158*i],recovering);
+      if(backswing) end=mix(end,add(shoulder,i===1 ? [-.32,-.21,.38] : [.35,.01,-.45]),backswing);
       if(calling && i===(identity%2 ? -1 : 1)){
         // Sweep the wrist outside the shoulder on the way up and down. Keep
         // the hand clear of the head and let the opposite arm pump normally.
@@ -600,7 +617,22 @@
       if(hurl) end=mix(end,i===1 ? [.36+.31*wave,1.69/size-ground-.44*wave,.073] :
         [-.06,.27,-.62],hurl);
       if(throwing) end=mix(wrist,[.33*(1-throwing),1.96/size-hipY,i*.104],throwing);
-      if(cheer) end=add(shoulder,[.11,(scorer ? .455 : .125)+.068*breath,i*(scorer ? .325 : .534)]);
+      if(gripping){
+        // Grip opposite sides of the moving ball throughout the overhead arc.
+        const dx=m.ball.x-p.x, dz=m.ball.z-p.z;
+        end=[(dx*c+dz*s)/size-.04,m.ball.y/size-hipY-.05,(dz*c-dx*s)/size+i*.146];
+      }
+      if(cheer){
+        const raised=add(shoulder,[.11,(scorer ? .455 : .125)+.068*breath,i*(scorer ? .325 : .534)]);
+        end=mix(end,raised,cheer);
+        end[2]+=i*.18*sin(PI*cheer);
+      }
+      if(appeal) end=mix(end,add(shoulder,[.34,.01+.065*breath,i*.44]),appeal);
+      if(recoil) end=mix(end,add(shoulder,[.22,-.19,-i*.12]),recoil);
+      if(disbelief){
+        end=mix(end,add(pivot,[.005,.08,i*.156]),disbelief);
+        end[2]+=i*.31*sin(PI*disbelief);
+      }
       if(dive) {
         // The leading glove reaches the post while the other covers the
         // rebound. A high shot changes launch angle and arm elevation.
@@ -624,7 +656,7 @@
         [-.057,.045,.043,sleeve,armMat],[.245,.05,.048,sleeve,armMat],
         [.813,.035,.032,tape?white:sleeve,armMat],[1.02,.033,.032]
       ]);
-      const palm=add(end,scale(unit(sub(end,joint)),keeper ? .155 : .115));
+      const palm=gripping ? add(end,[.08,.075,-i*.01]) : add(end,scale(unit(sub(end,joint)),keeper ? .155 : .115));
       const hand=keeper ? white : skin, width=keeper ? .069 : .044;
       limb(mesh,world,end,palm,detail?6:4,[
         [-.11,.033,.035,hand,1],[.49,width,width*.78,hand,1],[1,width*.79,width*.56]
