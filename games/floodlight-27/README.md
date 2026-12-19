@@ -6,6 +6,23 @@ Pick either shirt or team name to search clubs or countries. You control the hom
 
 ![A free kick in Floodlight 27](media/freekick.webp)
 
+## Player positions and ratings
+
+Open **Squad** under either team before kick-off or **Pause → Squad** for your team during the match. Select a name to see the player's natural position, overall rating (OVR) and individual skills. Use the arrows to compare players and **Squad** to go back. During play, the name panel shows the selected player's current position.
+
+Each 23-player squad covers all 12 positions in the [FC Ratings position and attribute guide](https://www.fcratings.com/articles/ea-sports-fc-26-attributes-explained). Floodlight generates its own fictional ratings. The same player has the same skills every match.
+
+| Primary position | Natural positions | What to look for |
+| --- | --- | --- |
+| Forward | Striker (ST), right wing (RW), left wing (LW) | Acceleration on the flank, finishing and composure in the box |
+| Midfielder | Center attacking midfielder (CAM), center midfielder (CM), center defensive midfielder (CDM), right midfielder (RM), left midfielder (LM) | Vision for through balls, short passing in traffic, stamina out wide |
+| Defender | Center back (CB), right back (RB), left back (LB) | Awareness to track runners, strength in duels and recovery speed out wide |
+| Goalkeeper | Goalkeeper (GK) | Positioning to narrow the angle, reflexes up close and handling to avoid rebounds |
+
+Every profile has **34 skills scored from 0 to 100**. Pace, Shooting, Passing, Dribbling, Defending, Physicality and Goalkeeping show the rounded averages of their individual skills. The two Positioning scores describe attacking runs and goalkeeping respectively. OVR sets a baseline for a player's skills. Two players with the same OVR can have very different strengths.
+
+Skills affect both teams. Acceleration matters in the first few steps, while sprint speed matters on a longer run. The Stamina rating affects how quickly a player tires and recovers between sprints. The green and blue bars show the energy left right now. A defender with good awareness anticipates runs, while standing and sliding tackles each use their own skill. Aim, distance, pressure and fatigue still matter. A skilled finisher can miss, and a well-timed tackle can still draw a foul.
+
 ## Team tactics
 
 Select **Team tactics** before kick-off or while paused. Pick a **Build-up style** and a **Defensive style**, then select **Apply tactics**. Closing the dialog discards the draft. The pitch preview uses the current shirt numbers and illustrates each shape attacking from left to right. Your choices apply to your team, take effect when play resumes and persist in this browser when local storage is available. Both styles start on **Balanced**.
@@ -101,7 +118,9 @@ Press R1 for a pickup where handling is allowed. With the ball in hand, X throws
 
 The camera moves closer for set pieces. Aim left or right and adjust height with up or down on the left stick. Try Square for a corner and Circle for a free kick or penalty in Classic. Changing the camera preserves your aim. The camera follows the strike before returning to your normal view. When facing a penalty, flick the right stick left or right to choose the keeper's dive.
 
-Open **Pause → Squad** during a stoppage or **Squad** at half-time. Pick the outgoing player and then their replacement. They take the same position. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
+The team picks an available outfield specialist for corners, penalties and direct free kicks within 35 metres of goal. Crossing and curve help on corners, free kick skill and curve matter on direct strikes, and penalties and composure matter from the spot. Fatigue also affects the choice. A substitution can change the taker.
+
+Open **Pause → Squad** during a stoppage or **Squad** at half-time. Choose **Sub out**, then **Sub in**. You can inspect a replacement's profile before confirming. The incoming player takes over the same slot in the 4-3-3 and keeps their natural position and skills. For example, a left back replacing the striker will show **Playing at ST** and still have the left back's finishing ability. International fixtures allow eight changes and other friendlies allow six. You can use up to three substitution windows plus half-time. The visiting coach can replace tired or cautioned players at second-half stoppages.
 
 ## Scope
 
@@ -112,6 +131,7 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 ## Code and tests
 
 - `play/teams.js` defines the roster and deterministic appearance, crest and kit generation.
+- `play/ratings.js` defines the positions and skill groups. Each player's `primaryPosition` and `position` identify their natural role. The `ratings` object holds the group averages and `attributes` holds the skills. The match tracks `assignedPosition` and `role` separately. Profile generation uses a separate random sequence from match decisions.
 - `play/match.js`, `play/ai.js`, `play/keeper.js` and `play/rules.js` run a seeded 60 Hz simulation independent of rendering. Coordinates are metres with Y up and a 105 × 68 m pitch. Home attacks positive X in the first half.
 - `play/renderer.js` and `play/models.js` render the stadium and animated players in WebGL 2.
 - `play/menus.js` renders the controls editor. `play/keymap.js` maps physical keyboard codes to virtual buttons and stores custom layouts and the active scheme in `floodlight.controls.v1`. `play/input.js` resolves context, holds, combinations and camera-relative aim. `play/gestures.js` interprets right-stick sequences in the player's local frame.
@@ -119,5 +139,7 @@ The referee handles goal lines and touchlines, offside at the pass, fouls and ad
 - `game.json` and `media/` supply Playdeck's listing, artwork and captures. The silent trailer is a montage of rendered match sequences.
 
 Run `node --test games/floodlight-27/tests/*.test.js` from the repository root for game-only checks. [Session tests](tests/session.test.js) run the menus, controls, HUD and match loop with a manual clock, including kick-off at four display refresh rates, goals, half-time and rematches. [Renderer tests](tests/renderer.test.js) check camera projections and draw calls. [Audio tests](tests/audio.test.js) check crowd and event scheduling without speakers.
+
+[Roster tests](tests/ratings.test.js) check every player. [Pitch drills](tests/attribute-play.test.js) compare sprint distances across teams and use the same seeds to measure how a single skill changes shooting and tackling outcomes. The AI and goalkeeper suites check decisions and saves at equal overall ratings.
 
 See [local verification](../../README.md#local-verification) for coverage and browser commands. The shared Chromium suite runs [the football checks](tests/browser.cjs) against the Node server or the exported site.

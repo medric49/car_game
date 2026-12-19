@@ -7,7 +7,7 @@ Playdeck is a self-hosted catalog for original browser games. Browse the games, 
 | Game | Play |
 | --- | --- |
 | [Apex Shift](games/apex-shift/README.md) | Race AI drivers or chase a personal best across 20 circuits. |
-| [Floodlight 27](games/floodlight-27/README.md) | Play an 11-a-side football friendly with clubs or national teams against five levels of AI. |
+| [Floodlight 27](games/floodlight-27/README.md) | Compare player skills in **Squad**, then play an 11-a-side friendly with clubs or national teams against five levels of AI. |
 
 ## Start the service
 
